@@ -25,6 +25,25 @@ def count(path):
     arithmetic = next(x for x in bench.findall("comp") if x.get("lib") is None
                       and x.get("name") not in {"SAP_1_ALU", "Measurement"})
     add(arithmetic)
+    if "division" in Path(path).parts:
+        # Compare complete physical main-circuit inventories with the retained
+        # binary-MUL CPU. Subcircuits shared between the two cancel exactly.
+        base = next((Path(__file__).resolve().parents[1] / "simulations/multiplication").glob("*/02*.circ"))
+        baseline = ET.parse(base).find("circuit[@name='main']")
+        def main_logic(main):
+            tally = Counter()
+            for comp in main.findall("comp"):
+                if comp.get("lib") not in {"1", "2", "3", "5"}:
+                    continue
+                a = {v.get("name"): v.get("val") for v in comp}
+                tally[comp.get("name"), int(a.get("width", 1)), int(a.get("inputs", 2)),
+                      int(a.get("select", 1))] += 1
+            return tally
+        counts.update(main_logic(circuits["main"]))
+        counts.subtract(main_logic(baseline))
+        counts["AND Gate", 1, 4, 1] += 1
+        counts["Multiplexer", 1, 2, 1] -= 2  # STEP and CORRECT feed only measurement.
+        return Counter({key: value for key, value in counts.items() if value})
     # Incremental elements in main and the one additional opcode minterm.
     main = circuits["main"]
     tunnels = {}

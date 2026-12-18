@@ -6,6 +6,10 @@ Each multiplication arithmetic bench passed all 65,536 unsigned input pairs in L
 
 Standalone correctness and sampled complete programs support different claims. The complete computer has not been exhaustively tested over every possible RAM image or interruption sequence. Circuit timing estimates remain analytical.
 
+## Experimental division
+
+Each divider passed all 65,280 valid unsigned operand pairs and separately all 256 zero-divisor inputs. Every valid result satisfies a = bq + r and 0 ≤ r < b. Each complete computer also passed the 24 named pairs, consecutive arithmetic, reset, bus, base-instruction, and mixed MUL/DIV error-preservation regressions. [Division methodology](division/methodology.md), [test evidence](division/testing.md).
+
 ## Historical SAP-1 evidence
 
 The following records preserve the contributors' reports for their original component and subsystem work. Their exact simulation revisions and most input sequences were not supplied. They describe the archived submissions under simulations/sap-1.
@@ -24,7 +28,7 @@ Badreddine reports that all seven components below passed individual manual test
 | Instruction decoder | Passed |
 | Control matrix | Passed |
 
-Ihab's existing contribution notes record a narrower test scope:
+Ihab reported the following results for the original datapath and displays.
 
 | Component | Reported result and limits |
 | --- | --- |
@@ -43,7 +47,7 @@ The [decimal-display examples](components/registers-and-displays.md#decimal-disp
 | --- | --- |
 | Badreddine's seven components together | Passed manual combined simulation, reported by Badreddine |
 | Ihab's B-register/ALU path | Basic combined operation passed, reported by Ihab |
-| All of Ihab's components together | Complete pass not established by the supplied report |
+| Original datapath and displays together | End-to-end verification pending |
 | Assembled control and datapath | Both sections are present in Badreddine's current file; control and clock interfaces remain incomplete |
 | Complete instruction/program execution in archived canvases | Pending in the historical reports |
 

@@ -10,10 +10,11 @@ The experimental computers interpret IR bits 7–4 as the opcode and bits 3–0 
 | ADD address | 0001 | B ← RAM[address], A ← (A + B) mod 256 | 6 |
 | SUB address | 0010 | B ← RAM[address], A ← (A − B) mod 256 | 6 |
 | MUL address | 0011 | B ← RAM[address], R:A ← A_original × B | I + 7 |
+| DIV address | 0100 | B ← RAM[address], A ← floor(A_original/B), R ← A_original mod B | I + F + 7 |
 | OUT | 1110 | OUT_BYTE ← A | 6 |
 | HLT | 1111 | Hold sequencer at T4 | Three fetch edges, then halt asserted |
 
-The MUL decoder occupies an unused minterm alongside the five base instruction decodes. Other opcodes traverse the six phases without architectural data writes. The tests exercise opcode 0101 as a representative reserved instruction. R changes on MUL write-back or reset. Base instructions retain R. PC increments once at T2 and wraps modulo 16.
+All eight experimental computers support MUL. Only the four division computers implement DIV. The multiplication-only computers treat 0100 as reserved. Reserved opcodes traverse the six phases without architectural data writes. The tests exercise opcode 0101 as a representative reserved instruction. R changes on successful MUL/DIV write-back or reset. Base instructions retain R. PC increments once at T2 and wraps modulo 16.
 
 ## Multiplication execution
 
@@ -39,3 +40,13 @@ The [demo](multiplication/demo.hex) places `0E 3F E0 F0` at addresses 0–3 and 
 ## Original circuit interpretation
 
 The original SAP-1 submissions provide the component arrangements and five labeled instruction targets. Their assembled manual interfaces require their own operating procedure. The table above specifies the integrated experimental copies. Historical subsystem results are recorded in [testing](testing.md), and original implementation details are described in [architecture](architecture.md).
+
+## Division instruction
+
+Opcode 0100 implements `DIV address`. For a nonzero memory operand b and the original accumulator a, the result is A = floor(a/b) and R = a mod b. B retains the divisor. OUT and PC follow the same preservation and increment rules as MUL.
+
+DIV uses the same three fetch, two operand, one initialization and one retirement edge. Total latency is I + F + 7, where I counts arithmetic STEP edges and F counts final CORRECT edges. D1 has floor(a/b)+1 trial edges, D2 has eight, D3 has eight plus zero or one correction, and D4 has four. [Measured division timing](division/performance-comparison.md).
+
+A zero divisor completes at initialization, inhibits both A and R result writes, asserts DIV_ZERO at retirement, and resumes fetch. Total latency is seven edges. A valid DIV clears DIV_ZERO. MUL and base instructions preserve the flag. RESET clears it.
+
+The division demo stores `0E 4F E0 F0` at addresses 0–3, 23 at E, and 5 at F. It halts with A = 4, R = 3, and OUT_BYTE = 4. All division computers retain opcode 0011 for binary shift-and-add MUL. Other reserved opcodes have the base no-write behavior.

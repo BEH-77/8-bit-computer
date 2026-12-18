@@ -1,14 +1,10 @@
 # Contributors
 
-Badreddine El Habra and Ihab Mahiaoui maintain this Computer Architecture honors project.
+Badreddine El Habra and IHAB MAHIAOUI share responsibility for this Computer Architecture honors project. Each leads one of the two arithmetic studies.
 
-| Contributor | Assigned responsibilities and retained contributions |
-|---|---|
-| Badreddine El Habra ([BEH-77](https://github.com/BEH-77)) | SAP-1 PC, MAR, RAM, IR, ring counter, instruction decoder and control matrix. Multiplication section owner, including the four MUL experiments and their architecture and comparison reports. |
-| Ihab Mahiaoui | SAP-1 accumulator, B register, ALU, OUT, binary output, and signed decimal presentation architecture. Associated component explanations and reported subsystem tests. |
+| Contributor | Arithmetic experiments and reports | Original SAP-1 components |
+|---|---|---|
+| **Badreddine El Habra** ([@BEH-77](https://github.com/BEH-77)) | [Multiplication](multiplication/README.md) — repeated addition, binary shift-and-add, radix-4, and Wallace tree. [Performance comparison](multiplication/performance-comparison.md). | [Program counter, MAR, RAM, instruction register, ring counter, decoder, and control matrix](../simulations/sap-1/badreddine-el-habra/sap1-pc-memory-control.circ). |
+| **IHAB MAHIAOUI** ([@ihab-studies](https://github.com/ihab-studies)) | [Division](division/README.md) — repeated subtraction, restoring, non-restoring, and radix-4. [Performance comparison](division/performance-comparison.md). | [Accumulator, B register, adder/subtractor, output register, binary LEDs, and signed decimal display](../simulations/sap-1/ihab-mahiaoui/Our_8Bit_Computer.circ). |
 
-Directory names identify the development context. Both archived files contain shared project components. Their contents do not establish exclusive authorship of every component on a canvas.
-
-The project records Badreddine's successful individual and combined control/memory tests and Ihab's accumulator storage/bus-output and basic B/ALU tests. Those reports lack reproducible vectors for most components. The automated arithmetic results document executed simulations of the experimental files. They are separate evidence and do not imply a personal manual testing activity by either contributor. [Testing record](testing.md).
-
-Ihab's GitHub username remains unrecorded in the project sources. No identity is inferred from the circuit directory names.
+Both [original circuits](../simulations/sap-1/README.md) contain shared components. The table records each contributor’s responsibilities. The [verification record](testing.md) distinguishes the original manual tests from the automated Logisim tests of the arithmetic experiments.

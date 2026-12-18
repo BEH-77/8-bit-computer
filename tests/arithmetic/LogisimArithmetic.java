@@ -20,8 +20,13 @@ public class LogisimArithmetic {
         {15,15},{16,16},{25,10},{50,50},{64,64},{100,100},{127,127},{128,128},
         {170,85},{200,200},{254,255},{255,255}
     };
+    static final int[][] DIVISION = {
+        {0,1},{0,255},{1,1},{1,2},{5,10},{10,2},{23,5},{100,3},{127,7},{128,2},
+        {128,128},{200,15},{254,255},{255,1},{255,2},{255,3},{255,127},
+        {255,128},{255,254},{255,255},{0,0},{1,0},{128,0},{255,0}
+    };
     static final int LDA = 0x00, ADD = 0x10, SUB = 0x20, MUL = 0x30,
-        OUT = 0xe0, HLT = 0xf0;
+        DIV = 0x40, OUT = 0xe0, HLT = 0xf0;
     static final String HEADER = "algorithm,a,b,low,high,div_zero,fetch,operand,init,iterations,correction,write_back,total";
     static boolean debug;
 
@@ -110,15 +115,23 @@ public class LogisimArithmetic {
     }
 
     static Result expected(String id, int a, int b) {
+        boolean division = id.startsWith("D");
+        if (division && b == 0) {
+            return new Result(a, 0, 1, 0, 0);
+        }
         int result = a * b;
         int iterations = switch (id) {
             case "M1" -> a;
-            case "M2" -> 8;
-            case "M3" -> 4;
+            case "M2", "D2", "D3" -> 8;
+            case "M3", "D4" -> 4;
             case "M4" -> 1;
+            case "D1" -> a / b + 1;
             default -> throw new IllegalArgumentException(id);
         };
-        return new Result(result & 255, result >> 8, 0, iterations, 0);
+        // In non-restoring division the last quotient bit is the final sign test.
+        int correction = id.equals("D3") && (a / b & 1) == 0 ? 1 : 0;
+        return new Result(division ? a / b : result & 255, division ? a % b : result >> 8,
+            0, iterations, correction);
     }
 
     static Result unit(Simulation s, String id, int a, int b) {
@@ -148,6 +161,10 @@ public class LogisimArithmetic {
         if (!oracle.equals(observed)) {
             throw new AssertionError(id + " (" + a + "," + b + ") expected "
                 + oracle + ", observed " + observed);
+        }
+        if (id.startsWith("D") && b != 0) {
+            require(b * observed.low + observed.high == a && observed.high < b,
+                "Euclidean division identity failed");
         }
         s.edge();
         s.equal("DONE", 0);
@@ -304,7 +321,8 @@ public class LogisimArithmetic {
     }
 
     static void integrated(Simulation s, String id, int[][] pairs, PrintWriter rows) {
-        int opcode = MUL;
+        boolean division = id.startsWith("D");
+        int opcode = division ? DIV : MUL;
         legacy(s);
         for (int[] pair : pairs) {
             int a = pair[0], b = pair[1];
@@ -346,7 +364,16 @@ public class LogisimArithmetic {
         s.equal("R", 0);
         s.equal("DIV_ZERO", 0);
 
-
+        if (division) {
+            // MUL leaves a nonzero R, then zero-divisor DIV must preserve it and A.
+            upload(s, LDA|13, MUL|14, DIV|15, DIV|14, OUT, HLT, 0,0,0,0,0,0,0,255,3,0);
+            toPhase(s, 1, 1);
+            var product = instruction(s, "M2", 1, 255, 3, 0);
+            var error = instruction(s, id, 2, product.low, 0, product.high);
+            instruction(s, id, 3, error.low, 3, error.high);
+            toPhase(s, 8, 6);
+            s.equal("HALTED", 1);
+        }
     }
 
     static void require(boolean condition, String error) {
@@ -361,7 +388,7 @@ public class LogisimArithmetic {
         File results = new File(args[2]);
         boolean exhaustive = args.length > 3 && args[3].equals("--exhaustive");
         debug = args.length > 3 && args[3].equals("--trace");
-        int[][] pairs = MULTIPLICATION;
+        int[][] pairs = id.startsWith("D") ? DIVISION : MULTIPLICATION;
         LogisimFile file = new Loader(null).openLogisimFile(source);
         for (Circuit circuit : file.getCircuits()) {
             var conflicts = circuit.getWidthIncompatibilityData();
@@ -375,6 +402,12 @@ public class LogisimArithmetic {
             rows.println(HEADER);
             for (int[] pair : pairs) {
                 unit(unit, id, pair[0], pair[1]);
+            }
+            for (int[] pair : pairs) {
+                if (debug) {
+                    break;
+                }
+                require(expected(id, pair[0], pair[1]).arithmetic() <= 256, "Oracle range");
             }
             integrated(new Simulation(project, file.getMainCircuit()), id, pairs, rows);
         }

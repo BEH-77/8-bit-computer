@@ -1,4 +1,4 @@
-# SAP-1 Architecture and Multiplication Extension
+# SAP-1 Architecture and Arithmetic Extensions
 
 ## Architectural baseline
 
@@ -9,9 +9,9 @@ The computer follows the SAP-1 register-transfer model with a shared eight-bit W
 | PC | Four-bit register and incrementer | Next instruction address, modulo 16 |
 | MAR | Four-bit register | Stable RAM address |
 | IR | Two four-bit registers | Opcode in bits 7–4 and address in bits 3–0 |
-| A | Two four-bit registers | Accumulator and low product byte |
+| A | Two four-bit registers | Accumulator, low product byte, or quotient |
 | B | Two four-bit registers | Memory operand, retained during arithmetic |
-| R | Eight-bit register | High product byte |
+| R | Eight-bit register | High product byte or remainder |
 | OUT_BYTE | Two four-bit registers | Retained output byte |
 | PHASE | Six-bit register | Rotating instruction phase |
 | RAM | 16 × 8, separate data inputs/outputs | Externally programmed instructions and data |
@@ -79,10 +79,18 @@ The control equations use `E = RUN AND T6 AND MUL`, `START = E AND NOT(BUSY OR D
 
 ## Instrumentation and presentation
 
-`ITERATIONS` and `ARITH_CYCLES` are nine-bit measurement registers. START clears them. STEP increments both during multiplication. They have sufficient width for the largest 255-edge run and are excluded from the hardware comparison. `WORK_LOW` and `WORK_HIGH` expose intermediate arithmetic bytes.
+`ITERATIONS` and `ARITH_CYCLES` are nine-bit measurement registers. START clears them. STEP increments both counters. In non-restoring division, CORRECT increments only `ARITH_CYCLES`. Nine bits cover the longest runs of 255 multiplication steps and 256 division steps. Hardware comparisons exclude these counters. `WORK_LOW` and `WORK_HIGH` expose intermediate arithmetic bytes.
 
 The OUT conversion interprets its input as an eight-bit two's-complement value and emits MINUS, HUNDREDS, TENS, and UNITS. Its built-in divide-by-ten primitives implement decimal presentation. The multiplier cores contain explicit hardware arithmetic. [Registers and displays](components/registers-and-displays.md).
 
 ## Verification boundary
 
 The experimental circuits passed exhaustive arithmetic-unit tests and selected complete instruction programs. This establishes arithmetic values and the exercised control sequences in Logisim. Common RAM timing, wire loading, setup/hold margins, and a physical maximum clock frequency remain uncharacterized. [Methodology](multiplication/methodology.md).
+
+## Division integration
+
+Each DIV computer retains binary MUL and selects one additional divider. The high opcode nibble 0100 activates DIV. ARITHMETIC_OP combines the MUL and DIV minterms. Status and LOW/HIGH result muxes select the active unit. START is separately qualified for MUL_START and DIV_START. The main ring uses the same held T6 protocol for both operations.
+
+D1 and D3 route DIV_LEFT and DIV_SUBTRACT into the shared ALU. D2 and D4 use dedicated trial subtractors. Both units see stable architectural A/B operands. At retirement, RESULT_ENABLE qualifies COMMIT with NOT UNIT_ERROR. A failed DIV retains A/R and writes DIV_ZERO. The flag is retained until reset or another DIV retirement. [DIV specification](instruction-set.md#division-instruction).
+
+The divider-only cost boundary adds its working state, error flag, selection and trial hardware to the retained binary-MUL CPU. The common architectural R register is reused. The delivered circuits contain separate multiplier and divider working registers and controllers. The [shared architecture proposal](arithmetic-performance-comparison.md#proposed-shared-arithmetic-architecture) identifies further consolidation opportunities.
