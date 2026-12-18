@@ -202,6 +202,19 @@ public class LogisimArithmetic {
         s.edge();
         s.equal("PC", 8);
         s.equal("HALTED", 1);
+        // The built-in oscillator must execute the same transfers as single step.
+        upload(s, LDA|3, OUT, HLT, 42);
+        s.set("AUTO", 1);
+        s.settle();
+        for (int half = 0; half < 64 && s.get("HALTED") == 0; half++) {
+            bus(s);
+            s.state.getPropagator().toggleClocks();
+            s.settle();
+        }
+        s.equal("HALTED", 1);
+        s.equal("OUT_BYTE", 42);
+        s.set("AUTO", 0);
+        s.settle();
         // Reserved opcode is harmless and the 4-bit PC wraps from 15 to 0.
         int[] reserved = new int[16];
         java.util.Arrays.fill(reserved, 0x50);
