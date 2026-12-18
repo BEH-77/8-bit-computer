@@ -1,6 +1,12 @@
 # Testing
 
-Functional results currently come from Badreddine's and Ihab's manual Logisim Evolution reports. They have not been independently reproduced. No automated circuit test suite, waveform captures, or screenshots are included.
+## Experimental multiplication
+
+Logisim Evolution 4.1.0 now runs automated standalone and CPU program regressions on the experimental copies. The historical manual results below concern the archived submissions. [Circuits and measurements](multiplication/README.md)
+
+## Archived SAP-1 submissions
+
+The original component results come from Badreddine's and Ihab's manual Logisim Evolution reports. They have not been independently reproduced. See the experimental section above for the automated suite.
 
 ## Reported component tests
 

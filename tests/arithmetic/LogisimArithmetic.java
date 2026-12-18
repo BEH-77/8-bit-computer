@@ -1,0 +1,419 @@
+import com.cburch.logisim.Main;
+import com.cburch.logisim.circuit.Circuit;
+import com.cburch.logisim.circuit.CircuitState;
+import com.cburch.logisim.data.Value;
+import com.cburch.logisim.file.Loader;
+import com.cburch.logisim.file.LogisimFile;
+import com.cburch.logisim.instance.Instance;
+import com.cburch.logisim.instance.StdAttr;
+import com.cburch.logisim.proj.Project;
+import com.cburch.logisim.std.wiring.Pin;
+import java.io.File;
+import java.io.PrintWriter;
+import java.util.HashMap;
+import java.util.Map;
+
+/** Drives input pins and explicitly settles the real Logisim engine after each transition. */
+public class LogisimArithmetic {
+    static final int[][] MULTIPLICATION = {
+        {0,0},{0,1},{0,255},{1,0},{1,1},{1,255},{2,128},{3,7},{6,4},{13,11},
+        {15,15},{16,16},{25,10},{50,50},{64,64},{100,100},{127,127},{128,128},
+        {170,85},{200,200},{254,255},{255,255}
+    };
+    static final int LDA = 0x00, ADD = 0x10, SUB = 0x20, MUL = 0x30,
+        OUT = 0xe0, HLT = 0xf0;
+    static final String HEADER = "algorithm,a,b,low,high,div_zero,fetch,operand,init,iterations,correction,write_back,total";
+    static boolean debug;
+
+    static class Simulation {
+        final Circuit circuit;
+        final CircuitState state;
+        final Map<String, Instance> pins = new HashMap<>();
+
+        Simulation(Project project, Circuit circuit) {
+            this.circuit = circuit;
+            state = CircuitState.createRootState(project, circuit, Thread.currentThread());
+            for (var component : circuit.getNonWires()) {
+                if (component.getFactory() instanceof Pin) {
+                    var pin = Instance.getInstanceFor(component);
+                    pins.put(pin.getAttributeValue(StdAttr.LABEL), pin);
+                }
+            }
+            settle();
+        }
+
+        void set(String name, int value) {
+            var pin = pins.get(name);
+            Pin.FACTORY.driveInputPin(state.getInstanceState(pin),
+                Value.createKnown(Pin.FACTORY.getWidth(pin), value));
+            state.markComponentAsDirty(pin.getComponent());
+        }
+
+        int get(String name) {
+            var value = state.getValue(pins.get(name).getLocation());
+            require(value.isFullyDefined(), circuit.getName() + " pin " + name + " is " + value);
+            return (int) value.toLongValue();
+        }
+
+        void settle() {
+            state.getPropagator().propagate();
+            require(!state.getPropagator().isOscillating(), "oscillation in " + circuit.getName());
+        }
+
+        void edge() {
+            set("CLK", 1);
+            settle();
+            if (debug) {
+                var out = new StringBuilder(circuit.getName());
+                for (String signal : new String[]{"PHASE","PC","MAR","IR","DRIVERS","W_BUS",
+                    "A","B","START","BUSY","DONE","STEP","COMMIT","LOW","HIGH"}) {
+                    if (pins.containsKey(signal)) {
+                        out.append(' ').append(signal).append('=')
+                           .append(state.getValue(pins.get(signal).getLocation()));
+                    }
+                }
+                System.err.println(out);
+            }
+            set("CLK", 0);
+            settle();
+        }
+
+        void reset() {
+            set("CLK", 0);
+            set("RESET", 1);
+            settle();
+            edge();
+            set("RESET", 0);
+            settle();
+        }
+
+        void equal(String pin, int expected) {
+            int actual = get(pin);
+            require(actual == expected, circuit.getName() + " " + pin
+                + " expected " + expected + ", observed " + actual);
+        }
+    }
+
+    record Result(int low, int high, int error, int iterations, int correction) {
+        int arithmetic() {
+            return iterations + correction;
+        }
+
+        String row(String algorithm, int a, int b) {
+            return "%s,%d,%d,%d,%d,%d,3,2,1,%d,%d,1,%d".formatted(
+                algorithm, a, b, low, high, error, iterations, correction, arithmetic() + 7);
+        }
+    }
+
+    static Result expected(String id, int a, int b) {
+        int result = a * b;
+        int iterations = switch (id) {
+            case "M1" -> a;
+            case "M2" -> 8;
+            case "M3" -> 4;
+            case "M4" -> 1;
+            default -> throw new IllegalArgumentException(id);
+        };
+        return new Result(result & 255, result >> 8, 0, iterations, 0);
+    }
+
+    static Result unit(Simulation s, String id, int a, int b) {
+        s.set("A", a);
+        s.set("B", b);
+        s.set("START", 1);
+        s.settle();
+        s.edge();
+        s.set("START", 0);
+        s.settle();
+        int steps = 0, correction = 0;
+        while (s.get("DONE") == 0) {
+            s.equal("BUSY", 1);
+            int step = s.get("STEP");
+            int adjust = s.get("CORRECT");
+            require(step + adjust == 1, "Unclassified arithmetic edge");
+            steps += step;
+            correction += adjust;
+            require(steps + correction <= 256, "Unit did not terminate");
+            s.edge();
+        }
+        s.equal("BUSY", 0);
+        s.equal("ITERATIONS", steps);
+        s.equal("ARITH_CYCLES", steps + correction);
+        var observed = new Result(s.get("LOW"), s.get("HIGH"), s.get("ERROR_ZERO"), steps, correction);
+        var oracle = expected(id, a, b);
+        require(oracle.equals(observed), id + " (" + a + "," + b + ") expected "
+            + oracle + ", observed " + observed);
+        s.edge();
+        s.equal("DONE", 0);
+        s.equal("BUSY", 0);
+        return observed;
+    }
+
+    static void upload(Simulation s, int... memory) {
+        s.reset();
+        s.set("PROGRAM", 1);
+        s.set("WRITE", 1);
+        for (int address = 0; address < 16; address++) {
+            s.set("ADDRESS", address);
+            s.set("DATA", address < memory.length ? memory[address] : 0);
+            s.settle();
+            s.edge();
+        }
+        s.equal("PC", 0);
+        s.set("WRITE", 0);
+        s.set("PROGRAM", 0);
+        s.settle();
+        s.reset();
+    }
+
+    static void bus(Simulation s) {
+        int drivers = s.get("DRIVERS");
+        require(Integer.bitCount(drivers) <= 1, "Concurrent W-Bus sources: " + drivers);
+        if (drivers != 0) {
+            s.get("W_BUS");
+        }
+    }
+
+    static void legacy(Simulation s) {
+        // Carry, borrow, OUT hold, signed conversion, HLT, and both operand sources.
+        upload(s, LDA|12, ADD|13, OUT, SUB|14, OUT, LDA|15, OUT, HLT,
+            0,0,0,0,255,2,2,128);
+        int seen = 0;
+        int[] outputs = {1, 255, 128};
+        for (int edge = 0; edge < 70 && s.get("HALTED") == 0; edge++) {
+            bus(s);
+            boolean output = s.get("DRIVERS") == 4;
+            s.edge();
+            if (output) {
+                int signed = (byte) outputs[seen];
+                int magnitude = Math.abs(signed);
+                s.equal("OUT_BYTE", outputs[seen++]);
+                s.equal("MINUS", signed < 0 ? 1 : 0);
+                s.equal("HUNDREDS", magnitude / 100);
+                s.equal("TENS", magnitude / 10 % 10);
+                s.equal("UNITS", magnitude % 10);
+            } else if (seen > 0) {
+                s.equal("OUT_BYTE", outputs[seen - 1]);
+            }
+        }
+        require(seen == 3, "OUT did not run three times");
+        s.equal("HALTED", 1);
+        s.equal("PC", 8);
+        s.edge();
+        s.equal("PC", 8);
+        s.equal("HALTED", 1);
+        // The built-in oscillator must execute the same transfers as single step.
+        upload(s, LDA|3, OUT, HLT, 42);
+        s.set("AUTO", 1);
+        s.settle();
+        for (int half = 0; half < 64 && s.get("HALTED") == 0; half++) {
+            bus(s);
+            s.state.getPropagator().toggleClocks();
+            s.settle();
+        }
+        s.equal("HALTED", 1);
+        s.equal("OUT_BYTE", 42);
+        s.set("AUTO", 0);
+        s.settle();
+        // Reserved opcode is harmless and the 4-bit PC wraps from 15 to 0.
+        int[] reserved = new int[16];
+        java.util.Arrays.fill(reserved, 0x50);
+        upload(s, reserved);
+        for (int i = 0; i < 96; i++) {
+            bus(s);
+            s.edge();
+        }
+        s.equal("PC", 0);
+        s.equal("A", 0);
+        s.equal("R", 0);
+    }
+
+    static void toPhase(Simulation s, int phase, int address) {
+        for (int n = 0; n < 300; n++) {
+            if (s.get("PHASE") == phase && s.get("PC") == address) {
+                return;
+            }
+            bus(s);
+            s.edge();
+        }
+        throw new AssertionError("Cannot reach phase " + phase + " with PC " + address);
+    }
+
+    static Result instruction(Simulation s, String id, int address, int a, int b, int previousHigh) {
+        var oracle = expected(id, a, b);
+        int fetch = 0, operand = 0, init = 0, iter = 0, correction = 0, write = 0;
+        int previousOut = s.get("OUT_BYTE");
+        do {
+            bus(s);
+            int phase = s.get("PHASE");
+            switch (phase) {
+                case 0, 1, 2, 4 -> fetch++;
+                case 8, 16 -> operand++;
+                case 32 -> {
+                    s.equal("PC", (address + 1) & 15);
+                    s.equal("A", a);
+                    s.equal("B", b);
+                    s.equal("R", previousHigh);
+                    s.equal("OUT_BYTE", previousOut);
+                    if (s.get("START") == 1) {
+                        init++;
+                    } else if (s.get("DONE") == 1) {
+                        s.equal("COMMIT", 1);
+                        s.equal("BUSY", 0);
+                        write++;
+                    } else {
+                        s.equal("BUSY", 1);
+                        int step = s.get("STEP"), fix = s.get("CORRECT");
+                        require(step + fix == 1, "Unclassified work");
+                        iter += step;
+                        correction += fix;
+                    }
+                }
+                default -> throw new AssertionError("Ring lost one-hot state " + phase);
+            }
+            require(fetch + operand + init + iter + correction + write <= 264,
+                "Instruction did not retire");
+            s.edge();
+        } while (write == 0);
+        require(fetch == 3 && operand == 2 && init == 1 && write == 1, "Wrong instruction phases");
+        s.equal("PHASE", 1);
+        s.equal("PC", (address + 1) & 15);
+        s.equal("A", oracle.error == 0 ? oracle.low : a);
+        s.equal("B", b);
+        s.equal("R", oracle.error == 0 ? oracle.high : previousHigh);
+        s.equal("OUT_BYTE", previousOut);
+        s.equal("DIV_ZERO", oracle.error);
+        s.equal("BUSY", 0);
+        s.equal("DONE", 0);
+        s.equal("ITERATIONS", iter);
+        s.equal("ARITH_CYCLES", iter + correction);
+        var observed = new Result(s.get("A"), s.get("R"), s.get("DIV_ZERO"), iter, correction);
+        require(iter == oracle.iterations && correction == oracle.correction,
+            "Wrong number of work edges in " + id + " (" + a + "," + b + "): " + observed);
+        return observed;
+    }
+
+    static int[] program(int op, int a, int b, int next) {
+        return new int[]{LDA|14, op|15, next, OUT, HLT, 0,0,0,0,0,0,0,0,0,a,b};
+    }
+
+    static void integrated(Simulation s, String id, int[][] pairs, PrintWriter rows) {
+        int opcode = MUL;
+        legacy(s);
+        for (int[] pair : pairs) {
+            int a = pair[0], b = pair[1];
+            upload(s, program(opcode, a, b, OUT));
+            toPhase(s, 1, 1);
+            Result measured = instruction(s, id, 1, a, b, 0);
+            rows.println(measured.row(id, a, b));
+            toPhase(s, 8, 5);
+            s.equal("OUT_BYTE", measured.low);
+            s.equal("HALTED", 1);
+        }
+
+        // Consecutive extended instructions followed by OUT and HLT.
+        upload(s, program(opcode, 255, 3, opcode|15));
+        toPhase(s, 1, 1);
+        var first = instruction(s, id, 1, 255, 3, 0);
+        var second = instruction(s, id, 2, first.low, 3, first.high);
+        toPhase(s, 8, 5);
+        s.equal("OUT_BYTE", second.low);
+        s.equal("HALTED", 1);
+
+        // Reset after START while busy, then run the same program from address zero.
+        upload(s, program(opcode, 255, 3, OUT));
+        toPhase(s, 32, 2);
+        s.edge();
+        s.equal("BUSY", 1);
+        s.reset();
+        s.equal("BUSY", 0);
+        s.equal("DONE", 0);
+        s.equal("A", 0);
+        s.equal("B", 0);
+        s.equal("R", 0);
+        s.equal("PC", 0);
+        s.equal("ARITH_CYCLES", 0);
+        toPhase(s, 1, 1);
+        instruction(s, id, 1, 255, 3, 0);
+        s.reset();
+        s.equal("PC", 0);
+        s.equal("R", 0);
+        s.equal("DIV_ZERO", 0);
+
+
+    }
+
+    static void require(boolean condition, String error) {
+        if (!condition) {
+            throw new AssertionError(error);
+        }
+    }
+
+    static void run(String[] args) throws Exception {
+        String id = args[0];
+        File source = new File(args[1]);
+        File results = new File(args[2]);
+        boolean exhaustive = args.length > 3 && args[3].equals("--exhaustive");
+        debug = args.length > 3 && args[3].equals("--trace");
+        int[][] pairs = MULTIPLICATION;
+        LogisimFile file = new Loader(null).openLogisimFile(source);
+        for (Circuit circuit : file.getCircuits()) {
+            var conflicts = circuit.getWidthIncompatibilityData();
+            require(conflicts == null || conflicts.isEmpty(),
+                "Width conflicts in " + circuit.getName() + ": " + circuit.getWidthIncompatibilityData());
+        }
+        var project = new Project(file);
+        var unit = new Simulation(project, file.getCircuit("Arithmetic_Bench"));
+        unit.reset();
+        try (var rows = new PrintWriter(new File(results, id + "-instructions.csv"))) {
+            rows.println(HEADER);
+            for (int[] pair : pairs) {
+                unit(unit, id, pair[0], pair[1]);
+            }
+            integrated(new Simulation(project, file.getMainCircuit()), id, pairs, rows);
+        }
+        boolean sample = args.length > 3 && args[3].equals("--sample");
+        if (exhaustive || sample) {
+            long total = 0;
+            int min = 256, max = 0, corrections = 0;
+            try (var csv = new PrintWriter(new File(results, id + "-distribution.csv"))) {
+                csv.println("iterations,correction,count");
+                int[][] counts = new int[257][2];
+                for (int a = 0; a < 256; a++) {
+                    for (int index = 0; index < (sample ? 8 : 256); index++) {
+                        int b = sample ? (a * 73 + index * 31) & 255 : index;
+                        var observed = unit(unit, id, a, b);
+                        int edges = observed.arithmetic();
+                        total += edges;
+                        min = Math.min(min, edges);
+                        max = Math.max(max, edges);
+                        corrections += observed.correction;
+                        counts[observed.iterations][observed.correction]++;
+                    }
+                }
+                for (int i = 0; i <= 256; i++) {
+                    for (int j = 0; j <= 1; j++) {
+                        if (counts[i][j] != 0) {
+                            csv.printf("%d,%d,%d%n", i, j, counts[i][j]);
+                        }
+                    }
+                }
+            }
+            System.out.printf("%s %d pairs, min %d, avg %.8f, max %d, corrections %d%n",
+                id, sample ? 2048 : 65536, min, total / (sample ? 2048.0 : 65536.0), max, corrections);
+        }
+        System.out.printf("%s named cases passed (bench + full CPU): %d; integration regressions passed%n",
+            id, pairs.length);
+    }
+
+    public static void main(String[] args) {
+        Main.headless = true;
+        try {
+            run(args);
+            System.exit(0);
+        } catch (Throwable error) {
+            error.printStackTrace();
+            System.exit(1);
+        }
+    }
+}

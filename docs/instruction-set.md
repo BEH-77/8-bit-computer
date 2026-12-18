@@ -1,5 +1,9 @@
 # Instruction set
 
+## Experimental multiplication
+
+The decoded high nibbles are 0 (LDA), 1 (ADD), 2 (SUB), E (OUT), and F (HLT). Opcode 3 implements MUL address. The low byte goes to A and the high byte to R. [Circuits and measurements](multiplication/README.md)
+
 The decoder in [Badreddine's circuit](../simulations/sap-1/badreddine-el-habra/sap1-pc-memory-control.circ) targets five SAP-1 instructions. The table describes their intended effects, not verified execution of a complete computer.
 
 | Instruction | Intended operation | Datapath action |

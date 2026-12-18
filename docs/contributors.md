@@ -1,5 +1,9 @@
 # Contributors
 
+## Experimental multiplication
+
+Badreddine El Habra owns the multiplication project section. The linked experiments and test records are available for contributor review. [Circuits and measurements](multiplication/README.md)
+
 Badreddine El Habra and Ihab Mahiaoui maintain this Computer Architecture honors component project.
 
 | Contributor | Responsibilities |
