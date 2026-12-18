@@ -12,3 +12,7 @@ Open any linked circuit in Logisim Evolution 4.1.0 and select `main`. Pulse RESE
 [Testing](testing.md) · [Performance](performance-comparison.md) · [Hardware counts](hardware-complexity.md)
 
 For automatic operation, select AUTO and enable simulation ticks in Logisim. Return AUTO to zero for manual programming or single-step measurements. The two built-in divide-by-ten components belong exclusively to the signed OUT display.
+
+## Demo program
+
+Load [demo.hex](demo.hex) through the RAM component’s context menu and pulse RESET. The program runs `LDA E`, `MUL F`, `OUT`, and `HLT` with 254 and 255 in the last two memory addresses. At halt, A and OUT contain 2, and R contains 253. The product is 64,770.

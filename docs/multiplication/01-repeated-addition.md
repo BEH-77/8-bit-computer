@@ -14,13 +14,14 @@ flowchart LR
   ADD -->|carry| INC[Increment high byte]
   INC --> PHI[Product high]
   A --> COUNT[Down-counter]
-  COUNT -->|last trial| DONE
+  COUNT -->|last addition| DONE
 ```
 
 ```mermaid
 stateDiagram-v2
   Idle --> Initialize: START in T6
-  Initialize --> Work: operands ready
+  Initialize --> Writeback: A equals zero
+  Initialize --> Work: A is nonzero
   Work --> Work: more work
   Work --> Writeback: DONE
   Writeback --> Idle: next fetch
