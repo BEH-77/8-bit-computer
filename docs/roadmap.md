@@ -1,5 +1,9 @@
 # Roadmap
 
+## Experimental multiplication
+
+The four multiplication experiments now include complete-instruction simulation and comparison. Physical timing and FPGA implementation remain open. [Circuits and measurements](multiplication/README.md)
+
 ## Completed component work
 
 - Badreddine's PC, MAR, RAM, IR, ring counter, decoder, and control matrix are implemented. He reports successful individual and combined subsystem tests.

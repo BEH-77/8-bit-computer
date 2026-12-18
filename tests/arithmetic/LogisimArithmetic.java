@@ -372,14 +372,16 @@ public class LogisimArithmetic {
             }
             integrated(new Simulation(project, file.getMainCircuit()), id, pairs, rows);
         }
-        if (exhaustive) {
+        boolean sample = args.length > 3 && args[3].equals("--sample");
+        if (exhaustive || sample) {
             long total = 0;
             int min = 256, max = 0, corrections = 0;
             try (var csv = new PrintWriter(new File(results, id + "-distribution.csv"))) {
                 csv.println("iterations,correction,count");
                 int[][] counts = new int[257][2];
                 for (int a = 0; a < 256; a++) {
-                    for (int b = 0; b < 256; b++) {
+                    for (int index = 0; index < (sample ? 8 : 256); index++) {
+                        int b = sample ? (a * 73 + index * 31) & 255 : index;
                         var observed = unit(unit, id, a, b);
                         int edges = observed.arithmetic();
                         total += edges;
@@ -397,8 +399,8 @@ public class LogisimArithmetic {
                     }
                 }
             }
-            System.out.printf("%s 65536 pairs, min %d, avg %.8f, max %d, corrections %d%n",
-                id, min, total / 65536.0, max, corrections);
+            System.out.printf("%s %d pairs, min %d, avg %.8f, max %d, corrections %d%n",
+                id, sample ? 2048 : 65536, min, total / (sample ? 2048.0 : 65536.0), max, corrections);
         }
         System.out.printf("%s named cases passed (bench + full CPU): %d; integration regressions passed%n",
             id, pairs.length);

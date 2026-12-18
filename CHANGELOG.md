@@ -1,5 +1,9 @@
 # Changelog
 
+## Experimental multiplication
+
+Added four independent multiplication computers, reproducible simulation tests, cycle measurements, and an incremental hardware comparison. [Circuits and measurements](docs/multiplication/README.md)
+
 ## Unreleased
 
 - Retained the updated PC/memory/control canvas and added Ihab's datapath/display circuit. Automatic control integration and full-system verification remain pending.

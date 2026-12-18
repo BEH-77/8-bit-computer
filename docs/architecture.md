@@ -1,5 +1,9 @@
 # Architecture
 
+## Experimental multiplication
+
+The experimental copies connect the memory and datapath through the W-Bus. A synchronous enable holds the six-phase instruction ring during arithmetic while the arithmetic controller continues to receive CLK. [Circuits and measurements](multiplication/README.md)
+
 The design follows SAP-1: an eight-bit shared transfer bus, four-bit memory addresses, separate instruction and operand storage, and a gate-based control unit. Ihab's signed decimal display extends the output presentation without adding CPU instructions.
 
 ## Circuit organization

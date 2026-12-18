@@ -1,16 +1,20 @@
 # 8-Bit Computer
 
+## Experimental multiplication
+
+The experimental computers run complete programs from 16-byte RAM. Their arithmetic units can also be clocked independently. [Circuits and measurements](docs/multiplication/README.md)
+
 A Computer Architecture honors component project by Badreddine El Habra and Ihab Mahiaoui. We are building a computer in Logisim Evolution to understand how registers, memory, arithmetic, and control signals work together to execute instructions.
 
 Our starting point is SAP-1 from *Digital Computer Electronics* by Albert Paul Malvino and Jerald A. Brown. A more advanced 8-bit architecture is planned after the SAP-1 implementation is verified.
 
-## Current status
+## Archived SAP-1 submissions
 
 - Badreddine implemented the PC, MAR, RAM, instruction register, ring counter, instruction decoder, and control matrix. He reports successful manual tests of each component and of his combined subsystem.
 - Ihab implemented the accumulator, B register, adder/subtractor, output register, binary LEDs, and a signed decimal display extension. He reports successful accumulator and basic arithmetic/B-register–ALU tests; final output/display verification remains pending.
 - Both circuit files are included. Badreddine's current file contains both sections on one canvas, but the datapath still has manual control and clock pins. Automatic control integration and complete program execution remain unfinished.
 
-The [testing record](docs/testing.md) separates reported results from pending checks. The manual results have not been independently reproduced, and no automated circuit test suite is included.
+The [testing record](docs/testing.md) separates reported results from pending checks. The linked manual results describe the source canvases. The multiplication experiments have a separate automated circuit suite.
 
 ## Open the circuits
 
