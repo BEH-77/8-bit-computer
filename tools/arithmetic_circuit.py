@@ -118,7 +118,8 @@ class Circuit:
         self.comp(0, "Pin", x, y, facing=direction, width=width,
                   type="output" if output else "input", label=label,
                   appearance="classic", radix=16 if width > 4 else 2)
-        self.link(self.net(label, width), x, y, direction)
+        net_name = "MANUAL_CLK" if self.name == "main" and label == "CLK" else label
+        self.link(self.net(net_name, width), x, y, direction)
 
     def heading(self, title, row=None):
         if row is None:

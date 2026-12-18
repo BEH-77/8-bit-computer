@@ -1,0 +1,6 @@
+edge,low,high,busy,done,iterations,arithmetic_cycles
+0,13,0,1,0,0,0
+1,195,2,1,0,1,1
+2,240,8,1,0,2,2
+3,60,2,1,0,3,3
+4,143,0,0,1,4,4

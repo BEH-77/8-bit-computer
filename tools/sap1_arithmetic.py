@@ -129,7 +129,7 @@ def computer(project, mul, alu, measures):
     """Rewire the preserved canvases' SAP-1 data transfers as one clock domain."""
     dec, ring, digits = decoder(project), sequencer(project), display(project)
     inputs = (("CLK", 1), ("RESET", 1), ("PROGRAM", 1), ("WRITE", 1),
-              ("ADDRESS", 4), ("DATA", 8))
+              ("ADDRESS", 4), ("DATA", 8), ("AUTO", 1))
     outputs = (("A", 8), ("B", 8), ("R", 8), ("OUT_BYTE", 8), ("PC", 4),
                ("MAR", 4), ("IR", 8), ("PHASE", 6), ("HALTED", 1), ("DRIVERS", 5),
                ("W_BUS", 8), ("START", 1), ("BUSY", 1), ("DONE", 1),
@@ -145,6 +145,11 @@ def computer(project, mul, alu, measures):
     t1, t2, t3, t4, t5, t6 = [c.net(f"T{i}", 1) for i in range(1, 7)]
     lda, add, sub, op_mul, out, hlt = [c.net(op, 1) for op in ("LDA", "ADD", "SUB", "MUL", "OUT", "HLT")]
     busy, done = c.net("BUSY", 1), c.net("DONE", 1)
+    c.heading("Clock source  /  single step or automatic ticks")
+    x, y = c.slot()
+    c.comp(0, "Clock", x, y)
+    c.link(c.net("OSCILLATOR", 1), x, y, "east")
+    c.switch("CLK", c.net("AUTO", 1), c.net("MANUAL_CLK", 1), c.net("OSCILLATOR", 1))
     c.heading("Base SAP-1  /  instruction control")
     c.instance(ring, c.interface(ring), x=240, y=c.row + 40)
     c.instance(dec, c.interface(dec), x=680, y=c.row + 40)
