@@ -14,3 +14,7 @@ Thumbs.db
 # Local scratch and generated logs.
 *.log
 /tmp/
+
+.results/
+__pycache__/
+*.pyc

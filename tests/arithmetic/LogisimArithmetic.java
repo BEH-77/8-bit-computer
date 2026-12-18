@@ -135,6 +135,7 @@ public class LogisimArithmetic {
     }
 
     static Result unit(Simulation s, String id, int a, int b) {
+        if (s.pins.containsKey("DIVISION")) s.set("DIVISION", id.startsWith("D") ? 1 : 0);
         s.set("A", a);
         s.set("B", b);
         s.set("START", 1);
@@ -266,6 +267,7 @@ public class LogisimArithmetic {
         var oracle = expected(id, a, b);
         int fetch = 0, operand = 0, init = 0, iter = 0, correction = 0, write = 0;
         int previousOut = s.get("OUT_BYTE");
+        int previousError = s.get("DIV_ZERO");
         do {
             bus(s);
             int phase = s.get("PHASE");
@@ -305,7 +307,7 @@ public class LogisimArithmetic {
         s.equal("B", b);
         s.equal("R", oracle.error == 0 ? oracle.high : previousHigh);
         s.equal("OUT_BYTE", previousOut);
-        s.equal("DIV_ZERO", oracle.error);
+        s.equal("DIV_ZERO", id.startsWith("D") ? oracle.error : previousError);
         s.equal("BUSY", 0);
         s.equal("DONE", 0);
         s.equal("ITERATIONS", iter);
@@ -366,13 +368,99 @@ public class LogisimArithmetic {
 
         if (division) {
             // MUL leaves a nonzero R, then zero-divisor DIV must preserve it and A.
-            upload(s, LDA|13, MUL|14, DIV|15, DIV|14, OUT, HLT, 0,0,0,0,0,0,0,255,3,0);
+            upload(s, LDA|13, MUL|14, DIV|15, MUL|14, DIV|14, OUT, HLT,0,0,0,0,0,0,255,3,0);
             toPhase(s, 1, 1);
             var product = instruction(s, "M2", 1, 255, 3, 0);
             var error = instruction(s, id, 2, product.low, 0, product.high);
-            instruction(s, id, 3, error.low, 3, error.high);
-            toPhase(s, 8, 6);
+            var preserved = instruction(s, "M2", 3, error.low, 3, error.high);
+            s.equal("DIV_ZERO", 1);
+            instruction(s, id, 4, preserved.low, 3, preserved.high);
+            toPhase(s, 8, 7);
             s.equal("HALTED", 1);
+        }
+    }
+
+    /** Compare a complete program at each retirement, including held registers. */
+    static void checkProgram(Simulation s, String id, int[] memory, boolean automatic) {
+        upload(s, memory);
+        int a = 0, b = 0, r = 0, out = 0, error = 0, pc = 0;
+        if (automatic) { s.set("AUTO", 1); s.settle(); }
+        int half = 0;
+        for (int instructions = 0; instructions < 16; instructions++) {
+            int code = memory[pc], op = code >> 4, operand = memory[code & 15];
+            int nextPC = (pc + 1) & 15;
+            if (op == 15) {
+                for (int n = 0; n < 10 && s.get("HALTED") == 0; n++) {
+                    bus(s);
+                    if (automatic) { s.state.getPropagator().toggleClocks(); s.settle(); }
+                    else s.edge();
+                }
+                s.equal("HALTED", 1); s.equal("PC", nextPC);
+                s.equal("A", a); s.equal("B", b); s.equal("R", r);
+                s.equal("OUT_BYTE", out); s.equal("DIV_ZERO", error);
+                s.set("AUTO", 0); s.settle(); return;
+            }
+            switch (op) {
+                case 0 -> a = operand;
+                case 1 -> { b = operand; a = (a + b) & 255; }
+                case 2 -> { b = operand; a = (a - b) & 255; }
+                case 3 -> { b = operand; int product = a * b; a = product & 255; r = product >> 8; }
+                case 4 -> { b = operand; if (b == 0) error = 1;
+                            else { r = a % b; a /= b; error = 0; } }
+                case 14 -> out = a;
+                default -> { }
+            }
+            boolean retired = false;
+            for (int n = 0; n < 600; n++) {
+                bus(s);
+                if (automatic) { s.state.getPropagator().toggleClocks(); s.settle(); half++; }
+                else s.edge();
+                if (s.get("PHASE") == 1 && s.get("PC") == nextPC) { retired = true; break; }
+            }
+            require(retired, "Program instruction did not terminate: " + code);
+            s.equal("A", a); s.equal("B", b); s.equal("R", r);
+            s.equal("OUT_BYTE", out); s.equal("DIV_ZERO", error);
+            pc = nextPC;
+        }
+        throw new AssertionError("Program did not halt");
+    }
+
+    static void expanded(Simulation s, String id) {
+        boolean division = id.startsWith("D") || s.circuit.getNonWires().stream()
+            .anyMatch(c -> c.getFactory().getName().equals("Shared_MUL_DIV"));
+        int arithmetic = id.startsWith("D") ? DIV : MUL;
+        checkProgram(s, id, new int[]{LDA|12,arithmetic|13,ADD|14,SUB|15,OUT,HLT,
+            0,0,0,0,0,0,255,3,7,2}, true);
+        if (division) {
+            checkProgram(s, id, new int[]{LDA|12,MUL|13,DIV|15,MUL|13,DIV|14,ADD|13,SUB|14,OUT,HLT,
+                0,0,0,255,3,2,0}, true);
+        }
+        java.util.Random rng = new java.util.Random(2305);
+        for (int test = 0; test < 128; test++) {
+            int[] memory = new int[16];
+            memory[0] = LDA|12; memory[9] = OUT; memory[10] = HLT;
+            for (int i = 12; i < 16; i++) memory[i] = rng.nextInt(256);
+            if ((test & 3) == 0) memory[15] = 0;
+            int[] ops = division ? new int[]{LDA,ADD,SUB,MUL,DIV,OUT,0x50}
+                                 : new int[]{LDA,ADD,SUB,MUL,OUT,0x50};
+            for (int i = 1; i < 9; i++) memory[i] = ops[rng.nextInt(ops.length)] | (12+rng.nextInt(4));
+            checkProgram(s, id, memory, test < 8);
+        }
+        // Reset at every edge through fetch, load, initialization, work, and retirement.
+        int span = expected(id, 255, 2).arithmetic() + 8;
+        for (int offset = 0; offset < span; offset++) {
+            upload(s, program(arithmetic, 255, 2, OUT));
+            toPhase(s, 1, 1);
+            for (int n = 0; n < offset; n++) { bus(s); s.edge(); }
+            s.reset();
+            for (String pin : new String[]{"A","B","R","PC","OUT_BYTE","BUSY","DONE","DIV_ZERO","ARITH_CYCLES"}) s.equal(pin, 0);
+        }
+        if (id.equals("D3")) {
+            upload(s, program(DIV, 128, 2, OUT));
+            int n = 0;
+            while (s.get("CORRECT") == 0 && n++ < 60) s.edge();
+            s.equal("CORRECT", 1); s.reset();
+            s.equal("CORRECT", 0); s.equal("BUSY", 0); s.equal("A", 0);
         }
     }
 
@@ -386,7 +474,8 @@ public class LogisimArithmetic {
         String id = args[0];
         File source = new File(args[1]);
         File results = new File(args[2]);
-        boolean exhaustive = args.length > 3 && args[3].equals("--exhaustive");
+        boolean cpuExhaustive = args.length > 3 && args[3].equals("--cpu-exhaustive");
+        boolean exhaustive = cpuExhaustive || args.length > 3 && args[3].equals("--exhaustive");
         debug = args.length > 3 && args[3].equals("--trace");
         int[][] pairs = id.startsWith("D") ? DIVISION : MULTIPLICATION;
         LogisimFile file = new Loader(null).openLogisimFile(source);
@@ -411,12 +500,14 @@ public class LogisimArithmetic {
             }
             integrated(new Simulation(project, file.getMainCircuit()), id, pairs, rows);
         }
+        expanded(new Simulation(project, file.getMainCircuit()), id);
         boolean sample = args.length > 3 && args[3].equals("--sample");
         if (exhaustive || sample) {
             int firstA = args.length > 4 ? Integer.parseInt(args[4]) : 0;
             int endA = args.length > 5 ? Integer.parseInt(args[5]) : 256;
             require(firstA >= 0 && firstA < endA && endA <= 256, "Invalid A range");
             int valuesPerA = sample ? 8 : 256;
+            var cpuSweep = cpuExhaustive ? new Simulation(project, file.getMainCircuit()) : null;
             long total = 0;
             int min = 256, max = 0, corrections = 0;
             try (var csv = new PrintWriter(new File(results, id + "-distribution.csv"))) {
@@ -426,6 +517,11 @@ public class LogisimArithmetic {
                     for (int index = 0; index < valuesPerA; index++) {
                         int b = sample ? (a * 73 + index * 31) & 255 : index;
                         var observed = unit(unit, id, a, b);
+                        if (cpuSweep != null) {
+                            upload(cpuSweep, program(id.startsWith("D") ? DIV : MUL, a, b, OUT));
+                            toPhase(cpuSweep, 1, 1);
+                            instruction(cpuSweep, id, 1, a, b, 0);
+                        }
                         int edges = observed.arithmetic();
                         total += edges;
                         min = Math.min(min, edges);
@@ -446,7 +542,7 @@ public class LogisimArithmetic {
             System.out.printf("%s A=%d..%d: %d pairs, min %d, avg %.8f, max %d, corrections %d%n",
                 id, firstA, endA - 1, pairsTested, min, (double) total / pairsTested, max, corrections);
         }
-        System.out.printf("%s named cases passed (bench + full CPU): %d; integration regressions passed%n",
+        System.out.printf("%s named cases passed (bench + full CPU): %d; integration regressions and 128 seeded programs passed%n",
             id, pairs.length);
     }
 
