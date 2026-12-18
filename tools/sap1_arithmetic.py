@@ -146,7 +146,7 @@ def computer(project, mul, alu, measures, division=None):
     program, reset = c.net("PROGRAM", 1), c.net("RESET", 1)
     t1, t2, t3, t4, t5, t6 = [c.net(f"T{i}", 1) for i in range(1, 7)]
     lda, add, sub, op_mul, out, hlt = [c.net(op, 1) for op in ("LDA", "ADD", "SUB", "MUL", "OUT", "HLT")]
-    op_div = c.net("DIV", 1) if division else c.const(1)
+    op_div = c.net("DIV", 1) if division else None
     busy, done = c.net("BUSY", 1), c.net("DONE", 1)
     c.heading("Clock source  /  single step or automatic ticks")
     x, y = c.slot()
@@ -181,7 +181,7 @@ def computer(project, mul, alu, measures, division=None):
     load_a = c.gate("AND", "LOAD_A_MEM", operand, lda)
     eu = c.gate("AND", "EU", proceed, t6, is_alu)
     ea = c.gate("AND", "EA", proceed, t4, out)
-    error = c.net("UNIT_ERROR", 1) if division else c.const(1)
+    error = c.net("UNIT_ERROR", 1) if division else None
     write_result = c.gate("AND", "RESULT_ENABLE", commit,
                           c.gate("NOT", "VALID_RESULT", error)) if division else commit
     la = c.gate("OR", "LA", load_a, eu, write_result)

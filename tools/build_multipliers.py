@@ -189,17 +189,17 @@ DESIGNS = (
 )
 
 
-def generate():
+def generate(destination=DESTINATION):
     for filename, implementation in DESIGNS:
         project = Project()
         arithmetic = implementation(project)
         alu, measures = sap_alu(project), monitor(project)
         bench(project, arithmetic, alu, measures)
         computer(project, arithmetic, alu, measures)
-        project.save(DESTINATION / filename)
+        project.save(destination / filename)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.parse_args()
-    generate()
+    parser.add_argument("--output", type=__import__("pathlib").Path, default=DESTINATION)
+    generate(parser.parse_args().output)
