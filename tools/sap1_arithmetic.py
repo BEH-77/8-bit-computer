@@ -127,7 +127,7 @@ def display(project):
     return c
 
 
-def computer(project, mul, alu, measures, division=None):
+def computer(project, mul, alu, measures, division=None, shared=False):
     """Rewire the preserved canvases' SAP-1 data transfers as one clock domain."""
     dec, ring, digits = decoder(project, division is not None), sequencer(project), display(project)
     inputs = (("CLK", 1), ("RESET", 1), ("PROGRAM", 1), ("WRITE", 1),
@@ -210,19 +210,25 @@ def computer(project, mul, alu, measures, division=None):
     c.heading("Arithmetic extension  /  shared ALU and result register")
     alu_left = a
     alu_sub = sub
-    if "LEFT" in mul.outputs:
+    if shared:
+        alu_left = c.switch("LEFT_SHARED_ROUTE", is_arithmetic, a, c.net("ARITH_LEFT", 8))
+        alu_sub = c.switch("SHARED_SU_ROUTE", is_arithmetic, sub, c.net("ARITH_SUBTRACT", 1))
+    if not shared and "LEFT" in mul.outputs:
         mul_left = c.net("MUL_LEFT", 8)
         alu_left = c.switch("LEFT_MUL_ROUTE", op_mul, a, mul_left)
         alu_sub = c.gate("AND", "BASE_SUB", c.gate("NOT", "NOT_MUL", op_mul), sub)
-    if division and "LEFT" in division.outputs:
+    if not shared and division and "LEFT" in division.outputs:
         alu_left = c.switch("LEFT_DIV_ROUTE", op_div, alu_left, c.net("DIV_LEFT", 8))
         alu_sub = c.switch("DIV_SU_ROUTE", op_div, alu_sub, c.net("DIV_SUBTRACT", 1))
     c.instance(alu, c.interface(alu, LEFT=alu_left, SUBTRACT=alu_sub))
-    for child, opcode, prefix in ((mul, op_mul, "MUL"), (division, op_div, "DIV")):
+    units = ((mul, is_arithmetic, "ARITH"),) if shared else ((mul, op_mul, "MUL"), (division, op_div, "DIV"))
+    for child, opcode, prefix in units:
         if child is None:
             continue
         pins = c.interface(child)
-        if division:
+        if shared:
+            pins["DIVISION"] = op_div
+        if division and not shared:
             pins["START"] = c.gate("AND", prefix + "_START", start, opcode)
         for label, width in child.outputs.items():
             pins[label] = c.net(prefix + "_" + label, width)
@@ -230,8 +236,10 @@ def computer(project, mul, alu, measures, division=None):
     for label, result, width in (("BUSY", "BUSY", 1), ("DONE", "DONE", 1),
             ("STEP", "STEP", 1), ("CORRECT", "CORRECT", 1),
             ("LOW", "WORK_LOW", 8), ("HIGH", "WORK_HIGH", 8), ("ERROR_ZERO", "UNIT_ERROR", 1)):
-        mul_out = c.net("MUL_" + label, width)
-        if division:
+        mul_out = c.net(("ARITH_" if shared else "MUL_") + label, width)
+        if shared:
+            c.alias(c.net(result, width), mul_out)
+        elif division:
             c.switch(result, op_div, mul_out, c.net("DIV_" + label, width))
         elif label != "ERROR_ZERO":
             c.alias(c.net(result, width), mul_out)
