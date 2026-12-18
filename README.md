@@ -1,15 +1,14 @@
 # Hardware Multiplication and Division in an 8-Bit SAP-1 Computer
 
-A Computer Architecture honors project by **Badreddine El Habra** ([@BEH-77](https://github.com/BEH-77)) and **IHAB MAHIAOUI** ([@ihab-studies](https://github.com/ihab-studies)).
+A Computer Architecture honors project by **Badreddine El Habra** ([@BEH-77](https://github.com/BEH-77)) and **Ihab Mahiaoui** ([@ihab-studies](https://github.com/ihab-studies)).
 
-| Multiplication · Badreddine El Habra | Division · IHAB MAHIAOUI |
-|:---:|:---:|
-| [Four multiplier designs](docs/multiplication/README.md) · [Circuits](simulations/multiplication/badreddine-el-habra/) | [Four divider designs](docs/division/README.md) · [Circuits](simulations/division/ihab-mahiaoui/) |
-| [Test results](docs/multiplication/testing.md) · [Performance](docs/multiplication/performance-comparison.md) | [Test results](docs/division/testing.md) · [Performance](docs/division/performance-comparison.md) |
+> **Compatibility: use Logisim Evolution 4.1.0 for all nine experiments.** Download the [official 4.1.0 release](https://github.com/logisim-evolution/logisim-evolution/releases/tag/v4.1.0). Automated tests require **JDK 21** and **Python 3.10+**. Other simulator versions have not been validated; avoid migrating or resaving reference circuits. The archived SAP-1 submissions record **4.1.0 (Badreddine)** and **5.0.0 (Ihab)**. See [installation, Java setup and per-file compatibility](docs/compatibility.md).
+
+Start with the [experimentation guide](docs/experimentation-guide.md), [nine-circuit index](docs/experimentation-guide.md#2-circuit-index), and [tested RAM demonstrations](programs/README.md).
 
 ## Abstract and research objective
 
-This project evaluates how hardware multiplication and division can extend an unsigned eight-bit SAP-1 computer while balancing instruction latency and additional hardware. Eight independent Logisim Evolution computers implement four multiplication and four division architectures. MUL stores the complete product in R:A. DIV stores quotient in A and remainder in R, with an explicit zero-divisor response. Every standalone arithmetic unit passed all unsigned eight-bit input pairs, including the defined division error cases. Complete-instruction programs verify integration on selected inputs.
+This project evaluates how hardware multiplication and division can extend an unsigned eight-bit SAP-1 computer while balancing instruction latency and additional hardware. Eight independent Logisim Evolution computers implement four multiplication and four division architectures. A ninth computer combines binary multiplication and restoring division using shared state and the existing ALU. MUL stores the complete product in R:A. DIV stores quotient in A and remainder in R, with an explicit zero-divisor response. Every standalone arithmetic unit passed all unsigned eight-bit input pairs, including the defined division error cases. Complete-instruction programs verify integration on selected inputs.
 
 The experiment measures rising clock edges and counts additional hardware. Its central finding is that fewer arithmetic edges can require a deeper combinational path. Binary shift-and-add requires eight arithmetic edges and the smallest modeled hardware extension. The Wallace tree requires one arithmetic edge and a larger reduction network. The project uses SAP-1 as its architectural starting point. For division, optimized restoring gives a predictable 15 instruction edges with the smallest modeled divider area. Radix-4 reduces that to 11 edges for valid inputs at a higher hardware cost. [[1]](docs/references.md#ref-1)
 
@@ -50,83 +49,55 @@ Means use the uniform grid of all operand pairs. Area excludes the shared SAP-1 
 | Non-restoring | 8 / 8.653 / 9 | 15 / 15.653 / 16 | 24 | 353 |
 | Unsigned radix-4 | 4 / 4 / 4 | 11 / 11 / 11 | 21 | 576 |
 
-Every divider passed all 65,280 valid pairs and all 256 zero-divisor inputs. Each error exits in seven instruction edges while preserving architectural A/R. Divider-only costs use the retained binary-MUL computer as their baseline. Optimized restoring is recommended for predictable latency and a single trial datapath. [Division methodology](docs/division/methodology.md), [eight-way comparison and shared architecture](docs/arithmetic-performance-comparison.md).
+Every divider passed all 65,280 valid pairs and all 256 zero-divisor inputs. Each error exits in seven instruction edges while preserving architectural A/R. Divider-only costs use the retained binary-MUL computer as their baseline. Optimized restoring is recommended for predictable latency and a single trial datapath. [Division methodology](docs/division/methodology.md), [overall comparison and shared architecture](docs/arithmetic-performance-comparison.md).
 
-## Repository structure
+## Final shared architecture
 
-```text
-simulations/sap-1/                         Original contributor submissions
-simulations/multiplication/badreddine-el-habra/
-    01-repeated-addition.circ
-    02-shift-and-add.circ
-    03-radix-4-multiplier.circ
-    04-wallace-tree-multiplier.circ
-simulations/division/ihab-mahiaoui/
-    01-repeated-subtraction.circ
-    02-restoring-division.circ
-    03-non-restoring-division.circ
-    04-radix-4-divider.circ
-docs/components/                          Archived SAP-1 component descriptions
-docs/multiplication/                      Algorithm reports and methodology
-    results/                              Measured CSV distributions and traces
-    figures/                              Circuit exports and comparison charts
-docs/division/                            Algorithm reports and methodology
-    results/                              Measured CSV distributions and traces
-    figures/                              Circuit exports and comparison charts
-docs/arithmetic-performance-comparison.md  Eight-way research discussion
-tests/arithmetic/                         Logisim simulation fixture
-tools/                                    Circuit generation and hardware inventory
-```
+The [shared MUL/DIV computer](simulations/final/sap1-mul-div.circ) is the recommended combined implementation. Both valid operations require eight arithmetic and fifteen total instruction edges; division by zero takes seven total edges and preserves A/R. The consumed-dividend-prefix bound permits an eight-bit trial subtraction using the existing ALU and no-borrow carry.
 
-## Open and test a multiplication computer
+| Complete extension above the same SAP-1 | Added storage | Normalized area | MUL / valid DIV total edges |
+|---|---:|---:|---:|
+| Separate M2 + D2 | 51 bits | 641 units | 15 / 15 |
+| Shared MUL/DIV | 30 bits | 416 units | 15 / 15 |
+| Achieved reduction | 21 bits (41.18%) | 225 units (35.10%) | No change |
 
-1. Open an experimental `.circ` file with Logisim Evolution 4.1.0 and select `main`.
-2. Set `AUTO=0`, `PROGRAM=0`, `WRITE=0`, and `CLK=0`. Load [demo.hex](docs/multiplication/demo.hex) using the RAM component's **Load Image** command.
-3. Assert RESET, pulse CLK low–high–low, then release RESET. Advance CLK manually or set AUTO and enable simulation ticks.
-4. At HLT, the demo leaves A and OUT equal to 2 and R equal to 253, representing `254 × 255 = 64,770`. Read A and R as unsigned bytes. The decimal OUT peripheral interprets its byte as signed.
+Sharing adds mux depth: its arithmetic budget is 28 levels rather than the separate designs' 24. These are analytical depth/area estimates, not physical time measurements. [Final design and proof](docs/final/shared-arithmetic.md), [verification record](docs/final/verification.md), and [clock-period sensitivity](docs/arithmetic-performance-comparison.md#clock-period-sensitivity).
 
-For independent arithmetic, select `Arithmetic_Bench`, reset, set A and B, and hold START for one rising edge. Lower START and hold operands until DONE. [Full operating and reproduction instructions](docs/multiplication/testing.md).
-
-Run the documented CPU cases from the repository root with Java 21 or newer and the Logisim 4.1.0 JAR available.
+## Quick start
 
 ```sh
-RESULTS=/tmp/sap1-mul-results tests/arithmetic/run.sh
+git clone https://github.com/BEH-77/8-bit-computer.git
+cd 8-bit-computer
+java -jar /path/to/logisim-evolution-4.1.0-all.jar
 ```
 
-Add `--exhaustive` for the standalone operand sweep. The [test guide](docs/multiplication/testing.md) gives compiler and JAR configuration.
+Open `simulations/final/sap1-mul-div.circ` and select `main`. Set AUTO, PROGRAM, WRITE and CLK to zero. Load `programs/shared.hex` through the RAM component's **Load Image** command. Assert RESET, pulse CLK low–high–low, then release RESET. Advance CLK manually or select AUTO and enable simulator ticks. The shared demonstration halts with A=124, R=1, OUT=124 and DIV_ZERO=0 after 79 active execution edges. [Detailed procedure and other experiments](docs/experimentation-guide.md).
 
-## Open and test a division computer
+For standalone arithmetic, select `Arithmetic_Bench`, reset, set A/B and DIVISION (0=MUL, 1=DIV), hold START for one rising edge, then lower it and clock until DONE. R and DIV_ZERO are simulator-visible; the instruction set has no programmatic read access to them. The decimal OUT peripheral is signed, while arithmetic operands/results are unsigned.
 
-1. Open one of the [four division computers](simulations/division/ihab-mahiaoui/) in Logisim Evolution 4.1.0 and select `main`.
-2. Set `AUTO=0`, `PROGRAM=0`, `WRITE=0`, and `CLK=0`. Load the [division demo](docs/division/demo.hex) through the RAM component’s **Load Image** command.
-3. Assert RESET, pulse CLK low–high–low, then release RESET. Step manually or set AUTO and enable simulation ticks.
-4. At HLT, confirm that 23 divided by 5 leaves quotient 4 in A and OUT and remainder 3 in R. Check the result using `23 = 5 × 4 + 3`.
-
-To test a divider independently, select `Arithmetic_Bench`, reset, set A and B, and hold START for one rising edge. Lower START and keep A and B stable until DONE. Try B = 0 to verify that ERROR_ZERO becomes 1.
-
-Run the 24 named cases per design with Java 21 or newer and the Logisim 4.1.0 JAR.
+## Reproduce the research
 
 ```sh
-RESULTS=/tmp/sap1-div-results tests/arithmetic/run-division.sh
+python tools/check_reproducibility.py
+python tests/arithmetic/run.py all --jar /path/to/logisim-evolution-4.1.0-all.jar
+python tests/arithmetic/run.py shared --jar /path/to/logisim-evolution-4.1.0-all.jar --cpu-exhaustive
 ```
 
-Add `--exhaustive` to test all 65,536 operand pairs per divider. See the [division test guide](docs/division/testing.md) for the expected results and error behavior.
+Quick tests include named operand cases, 128 seeded complete programs per selected mode, oscillator/reset regressions and all applicable demonstration images. New CSVs default to ignored `.results/`. Use `--exhaustive` for standalone sweeps or `--cpu-exhaustive` to include every operand pair through actual CPU instructions. The [reproduction guide](docs/experimentation-guide.md#6-automated-reproduction) covers generation, partitioning, dependencies, evidence updates, inventories and charts. [GitHub Actions](.github/workflows/logisim.yml) runs practical regressions and provides a manual exhaustive shared test.
 
-## Technical documentation
+## Repository structure and navigation
 
-- [Division reports](docs/division/README.md), [division performance](docs/division/performance-comparison.md), and [overall comparison](docs/arithmetic-performance-comparison.md).
-- [Multiplication reports](docs/multiplication/README.md), [methodology](docs/multiplication/methodology.md), [performance](docs/multiplication/performance-comparison.md), and [hardware inventory](docs/multiplication/hardware-complexity.md).
-- [Architecture](docs/architecture.md), [instruction set](docs/instruction-set.md), [testing record](docs/testing.md), and [design decisions](docs/design-decisions.md).
-- [Contributors](docs/contributors.md), [roadmap](docs/roadmap.md), [contribution workflow](CONTRIBUTING.md), and [changelog](CHANGELOG.md).
-- [Original circuit operating limits](simulations/sap-1/README.md) and [academic references](docs/references.md).
+- [Original SAP-1 submissions](simulations/sap-1/README.md): preserved contributor source circuits.
+- [Multiplication study](docs/multiplication/README.md): [M1](simulations/multiplication/badreddine-el-habra/01-repeated-addition.circ), [M2](simulations/multiplication/badreddine-el-habra/02-shift-and-add.circ), [M3](simulations/multiplication/badreddine-el-habra/03-radix-4-multiplier.circ), [M4](simulations/multiplication/badreddine-el-habra/04-wallace-tree-multiplier.circ).
+- [Division study](docs/division/README.md): [D1](simulations/division/ihab-mahiaoui/01-repeated-subtraction.circ), [D2](simulations/division/ihab-mahiaoui/02-restoring-division.circ), [D3](simulations/division/ihab-mahiaoui/03-non-restoring-division.circ), [D4](simulations/division/ihab-mahiaoui/04-radix-4-divider.circ).
+- [Final shared report](docs/final/shared-arithmetic.md) and [complete research comparison](docs/arithmetic-performance-comparison.md).
+- [Architecture](docs/architecture.md), [instruction set](docs/instruction-set.md), [testing](docs/testing.md), [contributors](docs/contributors.md), [roadmap](docs/roadmap.md), and [changelog](CHANGELOG.md).
+- [Test harnesses](tests/arithmetic/), [generators and analysis](tools/), and [program images](programs/README.md).
 
-## Contributors and references
+## Conclusions and references
 
-- **Badreddine El Habra** is responsible for the [four multiplication experiments](docs/multiplication/README.md) and their performance comparison. He implemented the SAP-1 program counter, memory, instruction register, and control logic.
-- **IHAB MAHIAOUI** is responsible for the [four division experiments](docs/division/README.md) and their performance comparison. He implemented the SAP-1 accumulator, B register, adder/subtractor, output register, binary LEDs, and signed decimal display.
+Binary shift-and-add balances the smallest reference multiplier area with predictable latency. Restoring division supplies fixed valid latency and a simple shared-ALU implementation. Wallace multiplication and radix-4 division minimize worst-case pulse counts, at greater combinational cost. Repeated subtraction has a favorable uniform valid mean but performs poorly for small divisors. The shared computer achieves measured structural savings with unchanged instruction edge counts; physical frequency remains uncharacterized.
 
-See the [contributor breakdown](docs/contributors.md) and [verification record](docs/testing.md) for details.
+Badreddine leads multiplication and the original PC/memory/control work; Ihab leads division and the original A/B/ALU/output work. The [contributor record](docs/contributors.md) preserves those responsibilities.
 
-The principal technical sources are Malvino and Brown's *Digital Computer Electronics*, Parhami's *Computer Arithmetic*, Wallace's original multiplier paper, and the official Logisim Evolution documentation. The numbered bibliography supplies complete publication details. [[1]](docs/references.md#ref-1) [[2]](docs/references.md#ref-2) [[3]](docs/references.md#ref-3) [[4]](docs/references.md#ref-4)
-
-The project license remains [undecided](LICENSE).
+The [IEEE-style bibliography](docs/references.md) includes Malvino and Brown, Parhami, Wallace, Robertson and versioned simulator sources. Follow the [contribution workflow](CONTRIBUTING.md). The project license remains [undecided](LICENSE).

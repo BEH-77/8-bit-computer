@@ -104,3 +104,7 @@ The fixed eight-edge recurrence avoids large worst-case variation and has the sm
 ![Binary Shift-and-Add arithmetic subcircuit](figures/02-shift-and-add.png)
 
 *Figure 3. Actual Logisim export of Binary_Shift_and_Add. The named tunnels expose the connections used in Figure 1. For detailed inspection, open the circuit and select the named subcircuit.*
+
+## Run an experiment
+
+Use the [circuit index and step-by-step guide](../experimentation-guide.md) for bench inputs, CPU programming, manual/automatic clocking, and pulse boundaries. The [demonstration catalogue](../../programs/README.md) supplies tested RAM images.

@@ -1,5 +1,13 @@
 # Changelog
 
+## Final shared arithmetic and reproducibility audit
+
+- Preserve all eight reference experiments; add a shared binary-MUL/restoring-DIV computer using the existing ALU.
+- Restore deterministic multiplication generation; regenerate all nine circuits byte for byte.
+- Expand program, oscillator, reset and error-flag tests, and add tested RAM demonstrations.
+- Add version-pinned CI, portable safe-output runners, compatibility instructions and a full experimentation guide.
+- Quantify achieved storage/area reductions and clock-model sensitivity. See [verification](docs/final/verification.md).
+
 ## Hardware division and verification — December 18, 2026
 
 - Standardized the four division reports with invariants, exact widths, control states, measured traces, and error behavior.

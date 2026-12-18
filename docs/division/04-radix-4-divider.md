@@ -1,6 +1,6 @@
 # Unsigned Radix-4 Division
 
-**Division lead · IHAB MAHIAOUI** ([@ihab-studies](https://github.com/ihab-studies))
+**Division lead · Ihab Mahiaoui** ([@ihab-studies](https://github.com/ihab-studies))
 
 The complete [computer](../../simulations/division/ihab-mahiaoui/04-radix-4-divider.circ) contains `Radix_Four_Division` and `Arithmetic_Bench`, together with the committed binary MUL implementation.
 
@@ -12,7 +12,7 @@ $$d=\max\{j\in\{0,1,2,3\}:T-jb\ge0\},\qquad R'=T-db.$$
 
 Append the two-bit digit d to the quotient. After k iterations, the consumed prefix is $N_k=\lfloor a/4^{4-k}\rfloor=bQ_{\mathrm{prefix},k}+R_k$, with $0\le R_k<b$. Because $T<4b$, one of the digits 0–3 is sufficient. Four iterations exhaust the eight-bit dividend.
 
-The circuit computes the three trial differences in parallel and uses borrow flags to select the largest accepted multiple. B, 2B and 3B are represented in ten bits. The largest possible trial T is 1,019 and the largest 3B is 765, both within the ten-bit unsigned range. The selected remainder fits in eight bits.
+The circuit computes the three trial differences in parallel and uses borrow flags to select the largest accepted multiple. B, 2B and 3B are represented in ten bits. The conservative remainder-only bound gives T≤1,019, and the largest 3B is 765, both within ten bits. For this zero-initialized eight-bit dividend, the stronger consumed-prefix bound also implies reachable T≤255; the ten-bit paths still accommodate all three divisor multiples and are retained in this reference design. The selected remainder fits in eight bits.
 
 ## Hardware architecture
 
@@ -104,3 +104,7 @@ Two dividend bits per edge reduce valid arithmetic from eight steps to four. Par
 ![Unsigned Radix-4 Division circuit export](figures/04-radix-4-divider.png)
 
 *Figure 3. Actual Logisim export of Radix_Four_Division. Named tunnels and register widths allow the arithmetic path in Figure 1 to be traced in the saved circuit.*
+
+## Run an experiment
+
+Use the [circuit index and step-by-step guide](../experimentation-guide.md) for bench inputs, CPU programming, manual/automatic clocking, and pulse boundaries. The [demonstration catalogue](../../programs/README.md) supplies tested RAM images.

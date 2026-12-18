@@ -29,3 +29,7 @@ Nine-bit cycle counters, probes, test benches, and presentation outputs support 
 DIV reuses architectural A/B/R and the instruction hold/write-back interface. D1 and D3 share the existing low-byte ALU, while D2 and D4 expose dedicated wider trial subtractors. Error handling exits at initialization and inhibits data writes during retirement. A retained DIV_ZERO flag makes the error observable after normal fetch resumes.
 
 D3 preserves a nine-bit signed remainder and ten-bit intermediate arithmetic. D2 restores with a combinational mux. D4 uses nonredundant digits 0–3 and three parallel trial subtractors. These choices expose the cost of sign state, correction, and quotient-digit parallelism. [Division reports](division/README.md).
+
+## Share the final arithmetic state
+
+The ninth design consolidates M2 and restoring DIV into one WORK register, index, controller and ALU path. The consumed-dividend-prefix bound makes an eight-bit trial sufficient; carry gives no-borrow acceptance. This removes the dedicated D2 subtractor while preserving the eight reference designs and unchanged instruction semantics. [Final report](final/shared-arithmetic.md).

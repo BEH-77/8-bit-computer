@@ -34,7 +34,7 @@ flowchart LR
   CPA --> REG["PRODUCT 16, capture on BUSY"]
 ```
 
-*Figure 1. Implemented arithmetic data path. Fixed shifts are splitter wiring, and all feedback crosses working registers.*
+*Figure 1. Implemented arithmetic data path. All feedback crosses working registers.*
 
 | Reduction layer | Input / output rows | Full / half adders |
 |---|---|---|
@@ -100,3 +100,7 @@ The Wallace network minimizes computation edges in this comparison, but its fina
 ![Wallace Tree Multiplication arithmetic subcircuit](figures/04-wallace-tree-multiplier.png)
 
 *Figure 3. Actual Logisim export of Wallace_Tree. The named tunnels expose the connections used in Figure 1. For detailed inspection, open the circuit and select the named subcircuit.*
+
+## Run an experiment
+
+Use the [circuit index and step-by-step guide](../experimentation-guide.md) for bench inputs, CPU programming, manual/automatic clocking, and pulse boundaries. The [demonstration catalogue](../../programs/README.md) supplies tested RAM images.

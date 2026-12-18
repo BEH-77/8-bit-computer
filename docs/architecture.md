@@ -20,7 +20,7 @@ The ALU computes `LEFT + (B XOR SUBTRACT) + SUBTRACT`. Two cascaded four-bit add
 
 ## Original submissions and experimental computers
 
-| Property | Original submissions in simulations/sap-1 | Experimental multiplication computers |
+| Property | Original submissions in simulations/sap-1 | Experimental arithmetic computers |
 |---|---|---|
 | PC and timing storage | J-K flip-flop networks | Four-bit enabled PC and six-bit enabled ring |
 | Register loading | Manual active-low load pins on the datapath | Active-high enables from integrated control |
@@ -47,14 +47,14 @@ flowchart LR
   A --> ALU["ALU 8 with carry"]
   B --> ALU
   ALU --> BUS
-  A --> MUL["Selected multiplier"]
+  A --> MUL["Arithmetic: MUL or DIV"]
   B --> MUL
   MUL -->|LOW| BUS
   MUL -->|HIGH| R["R 8"]
   BUS --> OUT["OUT_BYTE 8"]
 ```
 
-*Figure 1. Logical datapath of each multiplication computer. Controlled buffers qualify the six bus sources. The M1/M2 arithmetic unit also exchanges LEFT, SUM, and CARRY with the shared ALU.*
+*Figure 1. Logical datapath of the arithmetic computers. MUL-only variants instantiate one multiplier; DIV references contain separate MUL/DIV cores; the final variant uses one shared core. Controlled buffers qualify the six bus sources. The M1/M2 arithmetic unit also exchanges LEFT, SUM, and CARRY with the shared ALU.*
 
 The PC and IR address drivers zero-extend their nibbles before driving the bus. MAR captures only its low nibble. IR captures the complete instruction byte. RAM uses asynchronous reads, rising-edge programming writes, and nonvolatile simulation storage so that CPU reset retains the uploaded program. CPU instructions read RAM. The programming interface writes it.
 
@@ -73,7 +73,7 @@ AUTO selects the built-in oscillator or manual CLK. Every functional register us
 | T6, computation | BUSY holds the main ring, arithmetic state advances |
 | T6, retirement | DONE permits LOW → A and HIGH → R, then T1 resumes |
 
-The control equations use `E = RUN AND T6 AND MUL`, `START = E AND NOT(BUSY OR DONE)`, and `COMMIT = E AND DONE`. The ring advances when the processor is running and `NOT(E AND NOT DONE)`. DONE suppresses a second START during retirement. Architectural A and B hold while the working registers iterate. The [instruction specification](instruction-set.md) gives exact instruction effects.
+The control equations use `E = RUN AND T6 AND ARITHMETIC_OP`, `START = E AND NOT(BUSY OR DONE)`, and `COMMIT = E AND DONE`. The ring advances when the processor is running and `NOT(E AND NOT DONE)`. DONE suppresses a second START during retirement. Architectural A and B hold while the working registers iterate. The [instruction specification](instruction-set.md) gives exact instruction effects.
 
 `DRIVERS[4:0]` reports the result, ALU, A, RAM, and address-driver enables. The PC and IR address enables occupy the same indicator bit and occur in different phases. W-Bus may be undriven during idle phases. The tests require a defined value whenever one driver is active.
 
@@ -93,4 +93,10 @@ Each DIV computer retains binary MUL and selects one additional divider. The hig
 
 D1 and D3 route DIV_LEFT and DIV_SUBTRACT into the shared ALU. D2 and D4 use dedicated trial subtractors. Both units see stable architectural A/B operands. At retirement, RESULT_ENABLE qualifies COMMIT with NOT UNIT_ERROR. A failed DIV retains A/R and writes DIV_ZERO. The flag is retained until reset or another DIV retirement. [DIV specification](instruction-set.md#division-instruction).
 
-The divider-only cost boundary adds its working state, error flag, selection and trial hardware to the retained binary-MUL CPU. The common architectural R register is reused. The delivered circuits contain separate multiplier and divider working registers and controllers. The [shared architecture proposal](arithmetic-performance-comparison.md#proposed-shared-arithmetic-architecture) identifies further consolidation opportunities.
+The divider-only cost boundary adds its working state, error flag, selection and trial hardware to the retained binary-MUL CPU. The common architectural R register is reused. The delivered circuits contain separate multiplier and divider working registers and controllers. The [final shared architecture](final/shared-arithmetic.md) implements that consolidation in a ninth independent computer.
+
+## Final shared computer
+
+The final `Shared_MUL_DIV` core contains one 16-bit WORK, one three-bit COUNT and one BUSY/DONE pair. The stable DIV opcode selects operand routing, ALU add/subtract, shift direction and result selection. Multiplication retains carry before the right shift; division uses an eight-bit left-shifted trial and no-borrow carry. The consumed-dividend-prefix invariant proves the trial fits eight bits. A/R commit and DIV_ZERO semantics are unchanged. The extension counts 30 bits and 416 normalized area units, compared with 51 bits and 641 units for separate M2+D2. [Implementation, proof and evidence](final/shared-arithmetic.md).
+
+R and DIV_ZERO are simulator-visible outputs. The ISA has no instruction to place either on W-Bus, store them, or branch on the flag. Programs can operate on A and send it to OUT; inspection of full products and remainders uses simulator pins. This limit is preserved deliberately rather than expanding the ISA during the arithmetic comparison.

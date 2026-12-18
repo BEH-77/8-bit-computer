@@ -32,7 +32,7 @@ The two consecutive products are 765 (`R:A = 2:253`) and 759 (`2:247`). These ch
 
 ## Execute the suite
 
-Use Java 21 or newer and the Logisim Evolution 4.1.0 JAR. Configure the JAR and compiler for the local installation, then run from the repository root.
+Use JDK 21 (verified baseline) and the Logisim Evolution 4.1.0 JAR. Configure the JAR and compiler for the local installation, then run from the repository root.
 
 ```sh
 export LOGISIM_JAR=/usr/share/java/logisim-evolution/logisim-evolution.jar
@@ -58,3 +58,9 @@ On `Arithmetic_Bench`, set A and B, reset, hold START across one rising edge, th
 ## Saved evidence and limits
 
 Each algorithm report includes the measured 13×11 trace and a named circuit export. The trace's edge 0 is initialization and its edge k maps to CPU instruction edge 6+k. The nine-bit measurement counters and phase assertions cross-check edge counts. Distribution CSVs preserve aggregate coverage rather than a row for every pair. The complete test suite is reproducible from the saved files.
+
+## Final regression expansion
+
+The final audit reruns the named cases and checks 128 complete programs per selected mode with seed 2305. It exercises arithmetic under the automatic oscillator, ADD/SUB after arithmetic, preservation of R and OUT, mixed/error sequences in DIV-capable computers, reset across execution edges, and D3 correction reset. The instruction helper checks that MUL retains the previous DIV_ZERO value. Demonstration RAM images are loaded from their actual files and compared with a program oracle at every retirement. [Final verification](../final/verification.md).
+
+Use the portable runner `python tests/arithmetic/run.py all --jar /path/to/logisim.jar` from the repository root. New measurements default to ignored `.results/`; the legacy shell runners now also use ignored destinations. The [experimentation guide](../experimentation-guide.md#6-automated-reproduction) documents explicit evidence updates, exhaustive options, generation, inventories and figures.

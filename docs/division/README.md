@@ -1,6 +1,6 @@
 # Division Experiments
 
-**Division lead · IHAB MAHIAOUI** ([@ihab-studies](https://github.com/ihab-studies))
+**Division lead · Ihab Mahiaoui** ([@ihab-studies](https://github.com/ihab-studies))
 
 The four SAP-1 computers implement `DIV address`, with quotient in A and remainder in R. Each also retains the binary shift-and-add MUL computer architecture from the committed multiplication baseline.
 

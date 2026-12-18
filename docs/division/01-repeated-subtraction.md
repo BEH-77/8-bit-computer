@@ -1,6 +1,6 @@
 # Repeated Subtraction
 
-**Division lead · IHAB MAHIAOUI** ([@ihab-studies](https://github.com/ihab-studies))
+**Division lead · Ihab Mahiaoui** ([@ihab-studies](https://github.com/ihab-studies))
 
 The complete [computer](../../simulations/division/ihab-mahiaoui/01-repeated-subtraction.circ) contains `Repeated_Subtraction` and `Arithmetic_Bench`, together with the committed binary MUL implementation.
 
@@ -102,3 +102,7 @@ Latency depends on the quotient, so most uniformly distributed operand pairs ter
 ![Repeated Subtraction circuit export](figures/01-repeated-subtraction.png)
 
 *Figure 3. Actual Logisim export of Repeated_Subtraction. Named tunnels and register widths allow the arithmetic path in Figure 1 to be traced in the saved circuit.*
+
+## Run an experiment
+
+Use the [circuit index and step-by-step guide](../experimentation-guide.md) for bench inputs, CPU programming, manual/automatic clocking, and pulse boundaries. The [demonstration catalogue](../../programs/README.md) supplies tested RAM images.

@@ -79,45 +79,77 @@ A smaller edge count reduces time only when the clock period does not grow enoug
 
 These values assume the selected arithmetic path sets the period for every edge of its instruction. The DIV machines also retain MUL, and the shared-ALU designs have additional routing. Consequently the clock must accommodate the longest sensitizable path across the complete machine, including RAM/control and both arithmetic modes. The table is an operation-level scenario for comparing budgets. It does not establish a maximum clock frequency or a physical area–delay product. [Multiplication stage sums](multiplication/methodology.md#combinational-depth-model), [division stage sums](division/methodology.md#arithmetic-path-estimates).
 
-## Proposed shared arithmetic architecture
+## Implemented shared arithmetic architecture
 
-The recommended final direction combines binary shift-and-add multiplication with optimized restoring division. Both use eight iterations, B as a stable operand, a 16-bit working state, a three-bit index, and the same instruction hold and retirement protocol. Architectural A and R retain their existing byte-wide interface.
+The [ninth computer](final/shared-arithmetic.md) implements binary MUL and restoring DIV with one 16-bit working register, three-bit index, BUSY/DONE controller and the existing eight-bit ALU. Both valid modes take eight work edges and fifteen total instruction edges. The eight independent reference files remain unchanged.
 
-```mermaid
-flowchart LR
-  A["A 8"] --> LOAD["Working-state initialization"]
-  LOAD --> W["Shared working upper:lower 16"]
-  W --> SHIFT["Fixed left or right wiring"]
-  W --> ALU["Existing eight-bit ALU"]
-  B["B 8"] --> ALU
-  IR["Stable IR opcode"] --> CTRL["Shared eight-step controller"]
-  CTRL --> ALU
-  CTRL --> SHIFT
-  ALU --> MUX["Trial / sum / restore selection"]
-  SHIFT --> MUX
-  MUX --> W
-  W --> RESULT["W-Bus to A and high byte to R"]
-  CTRL --> RING["Six-phase hold and retirement"]
-```
+For division, the stronger consumed-prefix invariant gives $R_k\le N_k$ and $2R_k+x\le N_{k+1}\le255$. Therefore the next trial fits eight bits throughout every reachable execution in the specified domain. The final ALU carry alone supplies unsigned acceptance. The former proposed ninth-bit qualification is unnecessary here. The [proof and exhaustive checks](final/shared-arithmetic.md#restoring-division-and-the-tighter-trial-bound) explain the domain restriction.
 
-*Figure 3. Proposed shared datapath. Every feedback loop passes through the shared working register. The delivered independent units supply the measured reference implementations for this proposal.*
+| Complete extension quantity | Separate M2+D2 | Shared MUL/DIV | Saving |
+|---|---:|---:|---:|
+| Stored bits | 51 | 30 | 21 |
+| Register primitives | 11 | 6 | 5 |
+| Three-bit incrementers | 2 | 1 | 1 |
+| Dedicated nine-bit subtractor | 1 | 0 | 1 |
+| Two-way mux bits | 77 | 66 | 11 |
+| Explicit Boolean gates (mixed fan-in) | 48 | 31 | 17 |
+| Boolean gate normalization | 63 | 45 | 18 units |
+| Complete normalized area | 641 | 416 | 225 units |
+| MUL / valid DIV instruction edges | 15 / 15 | 15 / 15 | 0 |
 
-| Resource | Shared role | Operation-specific requirement |
-|---|---|---|
-| A, B and R | Architectural input, operand and result interface | MUL writes product bytes, DIV writes quotient/remainder |
-| Working upper/lower pair | Sixteen bits of iterative state | MUL initializes 0:a and shifts right, DIV initializes 0:a and shifts left |
-| Existing eight-bit ALU | Add/subtract trial arithmetic | MUL adds B to upper field, DIV subtracts B from shifted remainder |
-| Carry-out | Ninth-bit information | MUL retains sum carry, DIV uses carry and shifted high bit for acceptance |
-| Three-bit index | Eight-step terminal control | Same iteration count in both modes |
-| BUSY/DONE and ring hold | Common execution and retirement | DIV has a zero-divisor exit and flag write |
-| Fixed wiring and muxes | Shift and result selection | Direction, restore and conditional-add selection |
+The 225-unit reduction decomposes into 105 from storage, 69 from dedicated arithmetic, 33 from mux bits and 18 from gates. One shared eight-bit result buffer remains. Gate counts include decoder/control terms and the published incremental base-load equivalents; they are not a transistor inventory. Full-adder equivalents for dedicated arithmetic fall from fifteen (two three-bit incrementers plus the nine-bit subtractor) to three. The base eight-bit ALU is unchanged and excluded from both extension totals.
 
-For DIV, retain the shifted trial's ninth bit h beside the low byte. If the low-byte subtraction emits no-borrow carry c, the nine-bit trial is accepted when $h\lor c$ is true. When h is zero this is the usual comparison. When h is one the trial exceeds every eight-bit divisor. Under the restoring invariant, the accepted remainder is below B and fits the low SUM byte. A failed trial selects the original shifted byte. The same ALU therefore can support both recurrences with high-bit qualification and muxing.
+![Counted sharing savings](final/results/sharing.png)
 
-Sharing a 16-bit working register, three-bit index, and BUSY/DONE can remove 21 duplicated stored bits relative to the current M2+D2 organization. Architectural R and DIV_ZERO remain required. This gives a proposed incremental storage total of 30 bits above the common SAP-1, before any additional implementation-specific control state. The dedicated nine-bit D2 subtractor and duplicate incrementer are candidates for removal, while direction and trial muxes must be added. A net area or clock claim requires implementation and testing of those connections.
+*Figure 3. Achieved circuit storage reduction and modeled area reduction, with the same complete-extension baseline. Measurements/inventory are reproducible using the final analysis script.*
 
-## Recommendation and research limitations
+Shared MUL and valid DIV have best/mean/worst instruction latency 15/15/15. Their arithmetic depth budgets are 28 levels in both modes, versus 24 for the separate M2 and D2 paths. Mode and operand muxes contribute that additional depth. Division errors still take seven instruction edges. [Ten operating-mode rows for nine circuits](final/results/comparison.csv).
 
-M2 offers the strongest balance within the multiplication experiment because it has the smallest extension area and predictable latency while reusing the base ALU. Optimized restoring is recommended for the division mode because it has fixed valid latency, a direct remainder invariant, and one trial path. D1 remains attractive for workloads known to produce small quotients. Wallace and radix-4 division are appropriate candidates when a low worst-case edge count justifies more combinational hardware.
+## Clock-period sensitivity
 
-The proposed shared M2/restoring unit preserves those bounded iteration counts and consolidates state and control. It is a design recommendation for a subsequent implementation. The current eight circuits establish functional and cycle-count evidence for the individual architectures. Complete-CPU operand coverage is sampled, aggregate histograms do not retain every pair as a separate row, physical timing is uncharacterized, and the normalized hardware index has no transistor-level validation.
+A shared clock must accommodate common RAM, control, write-back and both arithmetic modes. Let $C$ be an assumed common-path depth and $d_j$ the relevant arithmetic clock budget. The sensitivity model is
+
+$$P_j(C)=\max(C,d_j),\qquad T_j(C)=N_jP_j(C).$$
+
+These variables are dimensionless gate-level budgets. They do not assign nanosecond delays. D1 uses a 26-level retained-MUL budget in this whole-computer scenario: M2's 24 levels plus the added DIV routing mux. D3 uses max(26,30)=30. D2 uses 24, D4 uses 51, and the shared computer uses 28. This improves upon the selected-operation-only table above without claiming a characterized physical critical path.
+
+| Mode | Mean time index at C=0 | C=32 | C=64 |
+|---|---:|---:|---:|
+| M1 | 5,245.5 | 5,245.5 | 8,608 |
+| M2 | 360 | 480 | 960 |
+| M3 | 528 | 528 | 704 |
+| M4 | 368 | 368 | 512 |
+| D1, uniform valid | 275.885 | 339.551 | 679.102 |
+| D2 | 360 | 480 | 960 |
+| D3, uniform valid | 469.590 | 500.896 | 1,001.792 |
+| D4 | 561 | 561 | 704 |
+| Shared MUL or valid DIV | 420 | 480 | 960 |
+
+![Sensitivity to common-path depth](final/results/sensitivity.png)
+
+*Figure 4. Conditional mean instruction time versus assumed common-path depth. Multiplication uses a logarithmic vertical axis to include M1. Exact values and area-delay indices are in [sensitivity.csv](final/results/sensitivity.csv).*
+
+At C=0, M2 narrowly precedes Wallace in this model (360 versus 368), although it uses more edges. Wallace becomes faster once C exceeds about 24.53 levels because its period initially remains limited by its own 46-level path. Radix-4 multiplication overtakes M2 above C=35.2. At sufficiently large C, the ranking follows pulse counts alone. D4 overtakes fixed-latency D2 above C=37.4, despite the slower arithmetic-only scenario. Shared and separate M2/D2 have equal modeled periods when C≥28; below that, the shared mux overhead can increase the period.
+
+The shared area-delay index is 174,720 at C=0, compared with 230,760 for separate M2+D2: a modeled reduction of 24.29%. Once C≥28, equal latencies make the area-delay reduction equal to the 35.10% modeled area saving. The model excludes common baseline area, technology mapping, setup/hold margins and wire/fan-out effects. It establishes sensitivity, not physical performance.
+
+## Division workload sensitivity
+
+The uniform valid population favors D1 because many divisors exceed the dividend. Conditioning the workload on small divisors changes that conclusion. The following are **derived** means from the verified cycle equations, with A uniform over 0–255 and B uniform over the stated nonzero range; they are not new measured histograms.
+
+| Divisor population | D1 mean instruction edges | D2/shared | D3 mean | D4 |
+|---|---:|---:|---:|---:|
+| B=1 | 135.500 | 15 | 15.500 | 11 |
+| B=1–4 | 74.167 | 15 | 15.501 | 11 |
+| B=1–16 | 34.548 | 15 | 15.507 | 11 |
+| B=1–255 | 10.611 | 15 | 15.653 | 11 |
+
+D1 retains the lowest uniform valid mean but the worst valid latency is 263. D2 and the shared unit offer predictable fifteen-edge valid latency, while D4 offers predictable eleven-edge latency. D3 requires a correction according to the final remainder sign. Zero-divisor cases always retire in seven edges and are excluded from these valid-input comparisons. [Workload calculations](final/results/workloads.csv).
+
+## Final research conclusion and limitations
+
+Binary shift-and-add offers the smallest reference multiplier extension and fixed latency. Restoring division offers predictable execution and a straightforward no-borrow decision. Wallace multiplication and radix-4 division minimize worst-case pulse counts, while their parallel networks cost more hardware and can lengthen the period. Operand distributions are essential when interpreting repeated arithmetic: a favorable uniform average is not a worst-case guarantee.
+
+The final shared computer is recommended for this educational sequential SAP-1. It achieves 21 fewer stored bits and 225 fewer normalized area units than separate M2+D2 without adding instruction edges. This is an implemented structural saving, not a proposed one. Its extra mux depth remains a timing trade-off. The eight original experiments remain available as the research foundation.
+
+The [verification record](final/verification.md) distinguishes exhaustive standalone and CPU operand tests from sampled complete programs. Exhaustive input-pair coverage does not cover every RAM image or arbitrary asynchronous intervention. Histograms aggregate observations rather than retain each pair separately. Physical timing and transistor-level area remain uncharacterized; no hardware frequency, nanosecond delay or physical area-delay product is claimed.

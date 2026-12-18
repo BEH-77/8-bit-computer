@@ -1,6 +1,6 @@
 # Non-Restoring Division
 
-**Division lead · IHAB MAHIAOUI** ([@ihab-studies](https://github.com/ihab-studies))
+**Division lead · Ihab Mahiaoui** ([@ihab-studies](https://github.com/ihab-studies))
 
 The complete [computer](../../simulations/division/ihab-mahiaoui/03-non-restoring-division.circ) contains `Non_Restoring_Division` and `Arithmetic_Bench`, together with the committed binary MUL implementation.
 
@@ -120,3 +120,7 @@ The signed recurrence avoids restoring every failed trial before the next digit.
 ![Non-Restoring Division circuit export](figures/03-non-restoring-division.png)
 
 *Figure 3. Actual Logisim export of Non_Restoring_Division. Named tunnels and register widths allow the arithmetic path in Figure 1 to be traced in the saved circuit.*
+
+## Run an experiment
+
+Use the [circuit index and step-by-step guide](../experimentation-guide.md) for bench inputs, CPU programming, manual/automatic clocking, and pulse boundaries. The [demonstration catalogue](../../programs/README.md) supplies tested RAM images.
