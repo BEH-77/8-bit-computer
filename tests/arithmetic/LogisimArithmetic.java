@@ -146,6 +146,10 @@ public class LogisimArithmetic {
         int steps = 0, correction = 0;
         while (s.get("DONE") == 0) {
             s.equal("BUSY", 1);
+            if (s.pins.containsKey("DIVISION") && id.startsWith("D")) {
+                int trial = 2 * s.get("HIGH") + (s.get("LOW") >> 7);
+                require(trial <= 255, "Reachable eight-bit DIV trial overflow");
+            }
             int step = s.get("STEP");
             int adjust = s.get("CORRECT");
             require(step + adjust == 1, "Unclassified arithmetic edge");
@@ -381,11 +385,11 @@ public class LogisimArithmetic {
     }
 
     /** Compare a complete program at each retirement, including held registers. */
-    static void checkProgram(Simulation s, String id, int[] memory, boolean automatic) {
+    static int checkProgram(Simulation s, String id, int[] memory, boolean automatic) {
         upload(s, memory);
         int a = 0, b = 0, r = 0, out = 0, error = 0, pc = 0;
         if (automatic) { s.set("AUTO", 1); s.settle(); }
-        int half = 0;
+        int half = 0, cycles = 0;
         for (int instructions = 0; instructions < 16; instructions++) {
             int code = memory[pc], op = code >> 4, operand = memory[code & 15];
             int nextPC = (pc + 1) & 15;
@@ -393,12 +397,12 @@ public class LogisimArithmetic {
                 for (int n = 0; n < 10 && s.get("HALTED") == 0; n++) {
                     bus(s);
                     if (automatic) { s.state.getPropagator().toggleClocks(); s.settle(); }
-                    else s.edge();
+                    else { s.edge(); cycles++; }
                 }
                 s.equal("HALTED", 1); s.equal("PC", nextPC);
                 s.equal("A", a); s.equal("B", b); s.equal("R", r);
                 s.equal("OUT_BYTE", out); s.equal("DIV_ZERO", error);
-                s.set("AUTO", 0); s.settle(); return;
+                s.set("AUTO", 0); s.settle(); return cycles;
             }
             switch (op) {
                 case 0 -> a = operand;
@@ -414,7 +418,7 @@ public class LogisimArithmetic {
             for (int n = 0; n < 600; n++) {
                 bus(s);
                 if (automatic) { s.state.getPropagator().toggleClocks(); s.settle(); half++; }
-                else s.edge();
+                else { s.edge(); cycles++; }
                 if (s.get("PHASE") == 1 && s.get("PC") == nextPC) { retired = true; break; }
             }
             require(retired, "Program instruction did not terminate: " + code);
@@ -464,6 +468,42 @@ public class LogisimArithmetic {
         }
     }
 
+    static void demonstrations(Project project, File source, File results, String id) throws Exception {
+        File root = source.getAbsoluteFile().getParentFile();
+        while (root != null && !new File(root, "programs").isDirectory()) root = root.getParentFile();
+        require(root != null, "Cannot locate programs directory");
+        boolean division = id.startsWith("D") || source.getName().equals("sap1-mul-div.circ");
+        try (var csv = new PrintWriter(new File(results, id + "-demonstrations.csv"))) {
+            csv.println("program,active_edges_to_halt,a,b,r,out,div_zero");
+            for (String name : new String[]{"multiply","multiply-high","divide","divide-zero","mixed","shared"}) {
+                if (!division && !name.startsWith("multiply")) continue;
+                String content = java.nio.file.Files.readString(new File(root, "programs/"+name+".hex").toPath());
+                String[] words = content.substring(content.indexOf('\n')).trim().split("\\s+");
+                int[] memory = new int[16];
+                for (int i=0; i<words.length; i++) memory[i] = Integer.parseInt(words[i],16);
+                var cpu = new Simulation(project, project.getLogisimFile().getMainCircuit());
+                int edges = checkProgram(cpu, id, memory, false);
+                csv.printf("%s,%d,%d,%d,%d,%d,%d%n", name,edges,cpu.get("A"),cpu.get("B"),cpu.get("R"),cpu.get("OUT_BYTE"),cpu.get("DIV_ZERO"));
+            }
+        }
+    }
+
+    static void trace(Simulation s, String id, File results) throws Exception {
+        s.reset();
+        if (s.pins.containsKey("DIVISION")) s.set("DIVISION", id.startsWith("D")?1:0);
+        s.set("A", id.startsWith("D")?23:13); s.set("B", id.startsWith("D")?5:11);
+        s.set("START",1); s.settle(); s.edge(); s.set("START",0); s.settle();
+        try (var csv = new PrintWriter(new File(results, id+"-trace.csv"))) {
+            csv.println("edge,low,high,busy,done,iterations,arithmetic_cycles");
+            for(int n=0;n<=256;n++) {
+                csv.printf("%d,%d,%d,%d,%d,%d,%d%n", n,s.get("LOW"),s.get("HIGH"),s.get("BUSY"),s.get("DONE"),s.get("ITERATIONS"),s.get("ARITH_CYCLES"));
+                if(s.get("DONE")==1) break;
+                s.edge();
+            }
+        }
+        s.reset();
+    }
+
     static void require(boolean condition, String error) {
         if (!condition) {
             throw new AssertionError(error);
@@ -487,6 +527,8 @@ public class LogisimArithmetic {
         var project = new Project(file);
         var unit = new Simulation(project, file.getCircuit("Arithmetic_Bench"));
         unit.reset();
+        trace(unit, id, results);
+        demonstrations(project, source, results, id);
         try (var rows = new PrintWriter(new File(results, id + "-instructions.csv"))) {
             rows.println(HEADER);
             for (int[] pair : pairs) {
@@ -539,6 +581,7 @@ public class LogisimArithmetic {
                 }
             }
             int pairsTested = (endA - firstA) * valuesPerA;
+            if (cpuExhaustive) System.out.printf("%s full CPU sweep passed: %d operand pairs%n", id, pairsTested);
             System.out.printf("%s A=%d..%d: %d pairs, min %d, avg %.8f, max %d, corrections %d%n",
                 id, firstA, endA - 1, pairsTested, min, (double) total / pairsTested, max, corrections);
         }

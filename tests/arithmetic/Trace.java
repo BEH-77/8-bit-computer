@@ -10,6 +10,10 @@ public class Trace {
         var file = new Loader(null).openLogisimFile(new File(args[0]));
         var s = new LogisimArithmetic.Simulation(new Project(file), file.getCircuit("Arithmetic_Bench"));
         s.reset();
+        if (s.pins.containsKey("DIVISION")) {
+            if (args.length < 4) throw new IllegalArgumentException("Shared bench requires mode: 0=MUL, 1=DIV");
+            s.set("DIVISION", Integer.parseInt(args[3]));
+        }
         s.set("A", Integer.parseInt(args[1]));
         s.set("B", Integer.parseInt(args[2]));
         s.set("START", 1);
