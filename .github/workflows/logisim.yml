@@ -1,0 +1,64 @@
+name: Logisim circuit regression
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      exhaustive:
+        description: 'Run exhaustive shared bench and CPU sweeps (long running)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Obtain compatible simulator
+        run: |
+          curl --fail --location --retry 3 -o "$RUNNER_TEMP/logisim.jar" https://github.com/logisim-evolution/logisim-evolution/releases/download/v4.1.0/logisim-evolution-4.1.0-all.jar
+          echo "fe6386a3217a591bcc311a4eda49e1f43a389b499dd3d0f6f40f344fc85f2577  $RUNNER_TEMP/logisim.jar" | sha256sum --check
+      - run: python tools/check_reproducibility.py
+      - run: python tools/check_documentation.py
+      - name: All nine computers and demonstration programs
+        run: python tests/arithmetic/run.py all --jar "$RUNNER_TEMP/logisim.jar"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: regression-measurements
+          path: .results/
+          include-hidden-files: true
+  exhaustive-shared:
+    if: github.event_name == 'workflow_dispatch' && inputs.exhaustive
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Obtain compatible simulator
+        run: |
+          curl --fail --location --retry 3 -o "$RUNNER_TEMP/logisim.jar" https://github.com/logisim-evolution/logisim-evolution/releases/download/v4.1.0/logisim-evolution-4.1.0-all.jar
+          echo "fe6386a3217a591bcc311a4eda49e1f43a389b499dd3d0f6f40f344fc85f2577  $RUNNER_TEMP/logisim.jar" | sha256sum --check
+      - run: python tests/arithmetic/run.py shared --jar "$RUNNER_TEMP/logisim.jar" --cpu-exhaustive
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: exhaustive-shared-measurements
+          path: .results/
+          include-hidden-files: true
