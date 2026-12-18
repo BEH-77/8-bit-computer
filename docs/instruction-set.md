@@ -1,21 +1,41 @@
-# Instruction set
+# Instruction Set
 
-## Experimental multiplication
+## Encoding and register conventions
 
-The decoded high nibbles are 0 (LDA), 1 (ADD), 2 (SUB), E (OUT), and F (HLT). Opcode 3 implements MUL address. The low byte goes to A and the high byte to R. [Circuits and measurements](multiplication/README.md)
+The experimental computers interpret IR bits 7–4 as the opcode and bits 3–0 as a RAM address. Addresses range from hexadecimal 0 to F. A, B, R, and OUT_BYTE each hold eight bits. Arithmetic operands are unsigned. Ordinary ADD and SUB retain their low byte. MUL retains both product bytes.
 
-The decoder in [Badreddine's circuit](../simulations/sap-1/badreddine-el-habra/sap1-pc-memory-control.circ) targets five SAP-1 instructions. The table describes their intended effects, not verified execution of a complete computer.
+| Mnemonic | Opcode | Architectural effect | Active edges to next fetch |
+|---|---|---|---:|
+| LDA address | 0000 | A ← RAM[address] | 6 |
+| ADD address | 0001 | B ← RAM[address], A ← (A + B) mod 256 | 6 |
+| SUB address | 0010 | B ← RAM[address], A ← (A − B) mod 256 | 6 |
+| MUL address | 0011 | B ← RAM[address], R:A ← A_original × B | I + 7 |
+| OUT | 1110 | OUT_BYTE ← A | 6 |
+| HLT | 1111 | Hold sequencer at T4 | Three fetch edges, then halt asserted |
 
-| Instruction | Intended operation | Datapath action |
-| --- | --- | --- |
-| `LDA` | Load A from memory | Address through MAR; memory value through the W-Bus into A |
-| `ADD` | Add a memory operand to A | Load B, select addition, then load the ALU result into A |
-| `SUB` | Subtract a memory operand from A | Load B, select subtraction, then load the ALU result into A |
-| `OUT` | Copy A to the output register | Enable A on the bus and load OUT |
-| `HLT` | Stop instruction execution | Halt the control/clock sequence |
+The MUL decoder occupies an unused minterm alongside the five base instruction decodes. Other opcodes traverse the six phases without architectural data writes. The tests exercise opcode 0101 as a representative reserved instruction. R changes on MUL write-back or reset. Base instructions retain R. PC increments once at T2 and wraps modulo 16.
 
-IR has eight bits of storage split across two four-bit registers. The SAP-1 model uses a four-bit opcode and a four-bit address field; the decoder input order, actual opcode truth table, and field routing still need to be transcribed from this implementation. Opcode values and control-cycle counts are therefore not yet published as a programming specification.
+## Multiplication execution
 
-Badreddine reports successful decoder/control and subsystem tests. Ihab reports basic arithmetic operation, with `SU=0` selecting addition and `SU=1` subtraction. Neither report establishes complete fetch/decode/execute sequences in the assembled circuit. See [control unit](components/control-unit.md), [ALU](components/alu.md), and [testing](testing.md).
+| Edge within MUL | Phase | Action |
+|---:|---|---|
+| 1 | T1 | PC → MAR through W-Bus |
+| 2 | T2 | PC ← PC + 1 |
+| 3 | T3 | RAM[MAR] → IR |
+| 4 | T4 | IR address → MAR |
+| 5 | T5 | RAM[MAR] → B |
+| 6 | T6 | START initializes selected multiplier |
+| 7 through 6 + I | T6 | I arithmetic edges, with the main ring held |
+| 7 + I | T6 | DONE qualifies LOW → A and HIGH → R, ring returns to T1 |
 
-Before writing test programs, record the decoder truth table and the timing-state/control table, including halt and unrecognized-opcode behavior. The future architecture's instruction set is undecided. Decimal-display division does not add an instruction to SAP-1.
+I equals A_original for repeated addition, 8 for binary shift-and-add, 4 for radix-4 multiplication, and 1 for Wallace capture. With A_original equal to zero, repeated addition asserts DONE at initialization and retires at edge 7. The other implementations retain their fixed arithmetic edge count.
+
+The instruction preserves A until retirement, B after operand loading, and OUT throughout execution. The next instruction is fetched only after write-back. RESET abandons an in-progress instruction, clears architectural and working registers, and returns the control interface to T1. RAM contents are retained.
+
+## Example memory image
+
+The [demo](multiplication/demo.hex) places `0E 3F E0 F0` at addresses 0–3 and `FE FF` at E–F. It loads 254, multiplies by 255, captures the low byte in OUT, and halts. The final architectural state is A = 2, B = 255, R = 253, OUT_BYTE = 2. The unsigned product is `0xFD02`.
+
+## Original circuit interpretation
+
+The original SAP-1 submissions provide the component arrangements and five labeled instruction targets. Their assembled manual interfaces require their own operating procedure. The table above specifies the integrated experimental copies. Historical subsystem results are recorded in [testing](testing.md), and original implementation details are described in [architecture](architecture.md).

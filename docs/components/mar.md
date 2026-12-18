@@ -1,5 +1,7 @@
 # Memory Address Register (MAR)
 
+This page describes the original SAP-1 contributor submissions. The integrated experimental copies use the connections and control interface specified in [architecture](../architecture.md) and [instruction set](../instruction-set.md).
+
 Badreddine El Habra implemented MAR as one explicitly four-bit Register labeled `MAR`. It holds the address while memory is accessed, allowing the W-Bus to carry another value.
 
 In [Badreddine's circuit](../../simulations/sap-1/badreddine-el-habra/sap1-pc-memory-control.circ), MAR is below the PC. The neighboring four-bit multiplexer selects an address path for RAM; a four-switch bank provides a manual address source. The area is labeled `Lm`, `CLK`, `CLR`, and `Run/Program`.

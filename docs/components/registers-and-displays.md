@@ -1,5 +1,7 @@
 # Registers and displays
 
+This page describes the original SAP-1 contributor submissions. The integrated experimental copies use the connections and control interface specified in [architecture](../architecture.md) and [instruction set](../instruction-set.md).
+
 Ihab Mahiaoui implemented accumulator A, B, OUT, binary LEDs, and the signed decimal display. This page follows the labeled components in [Ihab's circuit](../../simulations/sap-1/ihab-mahiaoui/Our_8Bit_Computer.circ). They are also present in Badreddine's assembled canvas.
 
 ## Register controls

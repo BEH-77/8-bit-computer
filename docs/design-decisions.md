@@ -1,23 +1,25 @@
-# Design decisions
+# Design Decisions
 
-## Build SAP-1 before extending the architecture
+## Complete byte-wide arithmetic results
 
-SAP-1 gives us a defined set of register transfers and five instruction targets to implement and test. The more advanced computer is still a future design; its register set, memory organization, instruction encoding, and control approach are undecided.
+MUL stores the full product in R:A. Since the maximum unsigned product is 255² = 65,025, sixteen bits suffice. The additional architectural R register preserves the upper byte while A remains compatible with the base W-Bus and OUT transfers.
 
-## Use paired four-bit datapath registers and adders
+## One clock domain with synchronous ring enable
 
-Ihab built each of A, B, and OUT from two four-bit registers. Two four-bit adders form the eight-bit arithmetic path, with a carry connection between them. XOR gates on B and the initial carry input let the same path perform addition and subtraction. The final carry is unused, and no status register is implemented.
+The experimental copies use a common selected rising-edge clock and active-high register enables. A six-phase register preserves the SAP-1 timing interface. Its enable holds T6 throughout arithmetic, while the arithmetic controller continues clocking. This bounds the main sequencer at six phases regardless of operand-dependent latency.
 
-## Separate bus access from storage and computation
+## Preserve and document the original submissions
 
-A and the ALU have controlled W-Bus outputs. A and B feed the arithmetic path continuously, while OUT retains the displayed value independently of the working registers. B and OUT do not drive the bus. The active-low register load requests are inverted before Logisim's active-high enable inputs.
+The original J-K PC and ring networks, manual datapath controls, and contributor circuit files remain available under simulations/sap-1. The automatic experiments preserve their architectural functions while implementing a register-based PC and ring. This gives each algorithm a consistent executable baseline. [Architecture comparison](architecture.md).
 
-## Add signed output as a display extension
+## Share the ALU when the recurrence permits
 
-The binary LEDs show OUT's raw bits. The decimal path interprets the same byte as two's complement and converts its magnitude into decimal digits. This adds a readable signed display without changing the instruction set or arithmetic storage.
+Repeated addition reuses the eight-bit sum and carry for its low product byte. Binary shift-and-add uses the same ALU for its upper partial-product byte. Radix-4 requires ten-bit multiple generation and summation, while Wallace requires a parallel partial-product reduction network. Their dedicated arithmetic hardware is included in the incremental cost.
 
-## Keep both development circuits
+## Use fixed shifts and explicit compressors
 
-The files share some PC/memory and datapath content, but neither is a duplicate of the other. Ihab's file retains his datapath/display development context; Badreddine's also contains the timing and control logic. Both remain under their existing paths while automatic integration is completed.
+Every one- or two-bit shift uses splitter connections. Radix-4 forms 2B by wiring and 3B with an adder. Wallace generates 64 AND terms, reduces them through four carry-save layers, and applies a final adder. This exposes bit weights and carry propagation for inspection. [[3]](references.md#ref-3)
 
-The integration decisions still to settle are load-signal polarity at the matrix boundary, clock phases, shared reset, bus ownership, and the Logisim version used for the combined circuit. See [architecture](architecture.md) for the current connection gaps.
+## Keep measurement hardware outside the functional comparison
+
+Nine-bit cycle counters, probes, test benches, and presentation outputs support verification. The area model excludes them and counts the functional hierarchy once. A normalized gate model permits comparison across primitive widths. Its assumptions and the limits of the delay estimates are defined in the [methodology](multiplication/methodology.md).

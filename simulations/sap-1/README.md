@@ -1,5 +1,8 @@
 # SAP-1 simulations
 
+These files preserve the contributor submissions. The automatically controlled arithmetic computers and their test procedure are indexed in the [multiplication documentation](../../docs/multiplication/README.md).
+
+
 | Circuit | Saved version | What to inspect |
 | --- | --- | --- |
 | [sap1-pc-memory-control.circ](badreddine-el-habra/sap1-pc-memory-control.circ) | Logisim Evolution 4.1.0 | PC/memory at upper left, timing/decoder/matrix below, A/B/ALU/OUT to the right, displays below the datapath |

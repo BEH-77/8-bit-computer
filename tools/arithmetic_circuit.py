@@ -43,7 +43,7 @@ class Project:
 
 
 class Circuit:
-    def __init__(self, project, name, inputs=(), outputs=(), columns=4, cell=300,
+    def __init__(self, project, name, inputs=(), outputs=(), columns=4, cell=340,
                  caption=None):
         self.name = name.replace(" ", "_").replace("-", "_")
         self.xml = ET.SubElement(project.xml, "circuit", name=self.name)
@@ -131,15 +131,30 @@ class Circuit:
 
     def flush(self):
         if self.index:
-            self.row += 160
+            self.row += 190
             self.index = 0
 
     def slot(self):
-        point = (190 + self.index * self.cell, self.row + 100)
+        point = (230 + self.index * self.cell, self.row + 100)
         self.index += 1
         if self.index == self.columns:
             self.flush()
         return point
+
+    def fan_in(self, x, y, nets, offsets):
+        """Spread inputs at 20-pixel intervals while preserving their port order."""
+        center = (offsets[0] + offsets[-1]) // 2
+        center = center // 10 * 10
+        for index, (net, offset) in enumerate(zip(nets, offsets)):
+            separated = 20 * index - 10 * (len(nets) - 1) + center
+            if len(nets) <= 3 or separated == offset:
+                self.link(net, x, y + offset)
+                continue
+            # The outside branches bend closer to the symbol than the inner branches.
+            bend = x - 10 * (min(index, len(nets) - 1 - index) + 1)
+            self.wire((x, y + offset), (bend, y + offset))
+            self.wire((bend, y + offset), (bend, y + separated))
+            self.link(net, bend, y + separated)
 
     def const(self, width, value=0):
         label = f"K{width}_{value:X}"
@@ -177,8 +192,7 @@ class Circuit:
                 offsets = [-20, 0, 20]
             if count == 2:
                 offsets = [-20, 20]
-        for a, offset in zip(args, offsets):
-            self.link(a, x - axis, y + offset)
+        self.fan_in(x - axis, y, args, offsets)
         out = self.net(output, width)
         self.link(out, x, y, "east")
         return out
@@ -192,8 +206,7 @@ class Circuit:
         self.comp(2, "Multiplexer", x, y, width=width, select=select.width,
                   size=40, enable="false")
         offsets = (-10, 10) if count == 2 else (-20, -10, 0, 10)
-        for a, offset in zip(args, offsets):
-            self.link(a, x - (30 if count == 2 else 40), y + offset)
+        self.fan_in(x - (30 if count == 2 else 40), y, args, offsets)
         self.link(select, x - 20, y + 20, "south")
         out = self.net(output, width)
         self.link(out, x, y, "east")
@@ -238,9 +251,11 @@ class Circuit:
         self.comp(5, "Register", x, y, appearance="classic", width=data.width,
                   trigger="rising", label=output, labelloc="north")
         self.link(data, x - 30, y)
-        self.link(enable or self.const(1, 1), x - 30, y + 10)
+        self.wire((x - 30, y + 10), (x - 40, y + 10))
+        self.wire((x - 40, y + 10), (x - 40, y + 30))
+        self.link(enable or self.const(1, 1), x - 40, y + 30)
         self.link(clock or self.net("CLK", 1), x - 20, y + 20, "south", 20)
-        self.link(reset or self.net("RESET", 1), x - 10, y + 20, "south", 40)
+        self.link(reset or self.net("RESET", 1), x - 10, y + 20, "south", 50)
         out = self.net(output, data.width)
         self.link(out, x, y, "east")
         return out
@@ -259,30 +274,41 @@ class Circuit:
         self.comp(5, "RAM", x, y - 50, addrWidth=4, dataWidth=8, databus="bibus",
                   appearance="classic", trigger="rising", enables="line", line="single",
                   asyncread="true", type="nonvolatile", label="Program and data · 16 × 8")
-        self.link(address, x, y - 40)
-        self.link(write, x, y - 20)
-        self.link(self.net("CLK", 1), x, y - 10)
+        pins = (address, write, self.net("CLK", 1), data)
+        for pin, port, bend, terminal in zip(pins, (-40, -20, -10, 10),
+                                             (10, 20, 30, 10), (-60, -30, 0, 30)):
+            self.wire((x, y + port), (x - bend, y + port))
+            self.wire((x - bend, y + port), (x - bend, y + terminal))
+            self.link(pin, x - bend, y + terminal)
         memory_data = self.net("RAM_DATA", 8)
-        self.link(data, x, y + 10)
         self.link(memory_data, x + 240, y + 10, "east")
         return memory_data
 
     def split(self, bus, *parts, mapping=None):
         """Map combined bits to groups, from least to most significant.
 
-        A group of None ignores those bits. The same primitive also joins nets.
+        The same primitive also joins nets. A None part marks an unused branch.
         """
-        x, y = self.slot()
+        if len(parts) > 7:
+            self.flush()
+            x, y = self.slot()
+            self.flush()
+            self.row += 20 * (len(parts) - 6)
+            origin = y - 50
+        else:
+            x, y = self.slot()
+            origin = y - 20 * (len(parts) // 2)
         attrs = {"facing": "east", "appear": "right", "incoming": bus.width,
-                 "fanout": len(parts), "spacing": 1}
+                 "fanout": len(parts), "spacing": 2}
         if mapping is None:
             mapping = [i for i, part in enumerate(parts) for _ in range(part.width)]
         assert len(mapping) == bus.width
         attrs.update({f"bit{i}": j if j is not None else "none" for i, j in enumerate(mapping)})
-        self.comp(0, "Splitter", x, y - 10 * (len(parts) // 2), **attrs)
-        self.link(bus, x, y - 10 * (len(parts) // 2))
+        self.comp(0, "Splitter", x, origin, **attrs)
+        self.link(bus, x, origin)
         for i, part in enumerate(parts):
-            self.link(part, x + 20, y - 10 * (len(parts) // 2) + 10*(i + 1), "east")
+            if part is not None:
+                self.link(part, x + 20, origin + 10 + 20 * i, "east")
 
     def cut(self, bus, output, start, width):
         out = self.net(output, width)
@@ -291,8 +317,7 @@ class Circuit:
                 self.alias(out, bus)
         else:
             # Logisim splitters require at least two branches. Give discarded bits a branch.
-            discarded = self.net(f"{output}_unused", bus.width - width)
-            self.split(bus, out, discarded, mapping=[
+            self.split(bus, out, None, mapping=[
                 0 if start <= i < start + width else 1 for i in range(bus.width)
             ])
         return out

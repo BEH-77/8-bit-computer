@@ -51,7 +51,9 @@ public class LogisimArithmetic {
 
         int get(String name) {
             var value = state.getValue(pins.get(name).getLocation());
-            require(value.isFullyDefined(), circuit.getName() + " pin " + name + " is " + value);
+            if (!value.isFullyDefined()) {
+                throw new AssertionError(circuit.getName() + " pin " + name + " is " + value);
+            }
             return (int) value.toLongValue();
         }
 
@@ -89,8 +91,10 @@ public class LogisimArithmetic {
 
         void equal(String pin, int expected) {
             int actual = get(pin);
-            require(actual == expected, circuit.getName() + " " + pin
-                + " expected " + expected + ", observed " + actual);
+            if (actual != expected) {
+                throw new AssertionError(circuit.getName() + " " + pin
+                    + " expected " + expected + ", observed " + actual);
+            }
         }
     }
 
@@ -141,8 +145,10 @@ public class LogisimArithmetic {
         s.equal("ARITH_CYCLES", steps + correction);
         var observed = new Result(s.get("LOW"), s.get("HIGH"), s.get("ERROR_ZERO"), steps, correction);
         var oracle = expected(id, a, b);
-        require(oracle.equals(observed), id + " (" + a + "," + b + ") expected "
-            + oracle + ", observed " + observed);
+        if (!oracle.equals(observed)) {
+            throw new AssertionError(id + " (" + a + "," + b + ") expected "
+                + oracle + ", observed " + observed);
+        }
         s.edge();
         s.equal("DONE", 0);
         s.equal("BUSY", 0);
@@ -374,13 +380,17 @@ public class LogisimArithmetic {
         }
         boolean sample = args.length > 3 && args[3].equals("--sample");
         if (exhaustive || sample) {
+            int firstA = args.length > 4 ? Integer.parseInt(args[4]) : 0;
+            int endA = args.length > 5 ? Integer.parseInt(args[5]) : 256;
+            require(firstA >= 0 && firstA < endA && endA <= 256, "Invalid A range");
+            int valuesPerA = sample ? 8 : 256;
             long total = 0;
             int min = 256, max = 0, corrections = 0;
             try (var csv = new PrintWriter(new File(results, id + "-distribution.csv"))) {
                 csv.println("iterations,correction,count");
                 int[][] counts = new int[257][2];
-                for (int a = 0; a < 256; a++) {
-                    for (int index = 0; index < (sample ? 8 : 256); index++) {
+                for (int a = firstA; a < endA; a++) {
+                    for (int index = 0; index < valuesPerA; index++) {
                         int b = sample ? (a * 73 + index * 31) & 255 : index;
                         var observed = unit(unit, id, a, b);
                         int edges = observed.arithmetic();
@@ -399,8 +409,9 @@ public class LogisimArithmetic {
                     }
                 }
             }
-            System.out.printf("%s %d pairs, min %d, avg %.8f, max %d, corrections %d%n",
-                id, sample ? 2048 : 65536, min, total / (sample ? 2048.0 : 65536.0), max, corrections);
+            int pairsTested = (endA - firstA) * valuesPerA;
+            System.out.printf("%s A=%d..%d: %d pairs, min %d, avg %.8f, max %d, corrections %d%n",
+                id, firstA, endA - 1, pairsTested, min, (double) total / pairsTested, max, corrections);
         }
         System.out.printf("%s named cases passed (bench + full CPU): %d; integration regressions passed%n",
             id, pairs.length);
