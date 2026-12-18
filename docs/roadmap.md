@@ -1,27 +1,18 @@
-# Roadmap
+# Research Status and Further Work
 
-## Experimental multiplication
+## Completed experimental scope
 
-The four multiplication experiments now include complete-instruction simulation and comparison. Physical timing and FPGA implementation remain open. [Circuits and measurements](multiplication/README.md)
+- Four independently openable multiplication computers with full 16-bit results and a common MUL interface.
+- Exhaustive standalone validation of every unsigned eight-bit input pair, plus sampled complete CPU programs.
+- Cycle distributions, edge traces, hardware inventories, and an explicit combinational-depth model.
+- Documentation of the archived SAP-1 contributions and their manual-control boundaries.
 
-## Completed component work
+## Further engineering evaluation
 
-- Badreddine's PC, MAR, RAM, IR, ring counter, decoder, and control matrix are implemented. He reports successful individual and combined subsystem tests.
-- Ihab's A/B/OUT registers, ALU, binary LEDs, and signed decimal display are implemented. He reports successful accumulator and basic arithmetic/B-register–ALU tests.
-- Both circuit files are available, with both sections present on Badreddine's current canvas.
+1. Characterize the common RAM, decode, ring, and write-back paths with a physical technology model before specifying a clock frequency.
+2. Synthesize selected datapaths to compare mapped area with the normalized inventory.
+3. Evaluate early completion and operand-order selection against their extra gates and routing.
+4. Investigate register placement or pipelining in the parallel multiplier if throughput becomes a design objective.
+5. Broaden whole-program coverage beyond the present reset, bus, arithmetic, output, and control regressions.
 
-## Current work: integration and verification
-
-- [ ] Connect the control matrix to the datapath and resolve signal polarity, clocking, reset, and bus ownership.
-- [ ] Choose and test a Logisim version for the combined circuit; reconcile RAM trigger settings.
-- [ ] Record the opcode truth table, control timing, and memory-loading procedure.
-- [ ] Add reproducible component/subsystem results and confirm standalone B-register and final output/display behavior.
-- [ ] Run complete instructions and test programs with expected and observed results.
-
-Badreddine leads integration following Ihab's reported handoff. Having both sections on one canvas is progress toward integration, not a complete-system test result. Detailed checks are listed in [testing](testing.md).
-
-## Future work
-
-After SAP-1 verification, define a more advanced eight-bit architecture: instruction set, registers, memory, datapath, and control. Implement and test that design before developing an assembler or Arduino programming interface. These remain planned work, with no fixed specifications or schedule.
-
-The contributors also need to agree on a project license.
+The archived circuits retain their historical operating interfaces. Additional testing of their original manual PC/ring and display arrangements would extend the evidence for those submissions. A more advanced architecture, assembler, and programming interface remain future work. The contributors also need to select a project license.

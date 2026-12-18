@@ -1,5 +1,7 @@
 # Instruction Register (IR)
 
+This page describes the original SAP-1 contributor submissions. The integrated experimental copies use the connections and control interface specified in [architecture](../architecture.md) and [instruction set](../instruction-set.md).
+
 Badreddine El Habra implemented IR with two four-bit Register primitives, giving eight bits of instruction storage. In [his circuit](../../simulations/sap-1/badreddine-el-habra/sap1-pc-memory-control.circ), the pair sits below RAM. A four-bit controlled buffer provides the address-field output path, while a four-bit path leads toward the instruction decoder.
 
 IR is intended to capture an instruction from the memory/W-Bus path and hold it while the control unit executes it. The SAP-1 model separates the byte into an opcode and an address field. The precise assignment and bit order of the two registers still need to be recorded against the decoder truth table.

@@ -1,5 +1,7 @@
 # Control unit
 
+This page describes the original SAP-1 contributor submissions. The integrated experimental copies use the connections and control interface specified in [architecture](../architecture.md) and [instruction set](../instruction-set.md).
+
 Badreddine El Habra implemented the ring counter, instruction decoder, and control matrix in the lower part of [his circuit](../../simulations/sap-1/badreddine-el-habra/sap1-pc-memory-control.circ). Together they select which transfers occur at each instruction step.
 
 ## Ring counter

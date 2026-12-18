@@ -1,10 +1,17 @@
 # Changelog
 
+## Documentation revision — December 18, 2026
+
+- Reorganized the research entry point, architecture and instruction specification around the executable multiplication computers.
+- Added arithmetic invariants, register and control descriptions, edge-by-edge examples, and a reproducible experiment methodology.
+- Published measurement-based figures, component inventories, and explicit ripple/mux depth assumptions with revised stage sums.
+- Preserved original contributor reports under their archived circuit scope and verified the numbered technical references.
+
 ## Experimental multiplication
 
 Added four independent multiplication computers, reproducible simulation tests, cycle measurements, and an incremental hardware comparison. [Circuits and measurements](docs/multiplication/README.md)
 
-## Unreleased
+## Archived SAP-1 documentation work
 
 - Retained the updated PC/memory/control canvas and added Ihab's datapath/display circuit. Automatic control integration and full-system verification remain pending.
 - Updated architecture and component documentation against both current circuit files, including manual control/clock boundaries, RAM defaults, and differing RAM trigger settings.

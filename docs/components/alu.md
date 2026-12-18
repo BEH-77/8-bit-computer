@@ -1,5 +1,7 @@
 # Adder/subtractor (ALU)
 
+This page describes the original SAP-1 contributor submissions. The integrated experimental copies use the connections and control interface specified in [architecture](../architecture.md) and [instruction set](../instruction-set.md).
+
 Ihab Mahiaoui implemented the eight-bit arithmetic path using two four-bit adders, eight XOR gates, and controlled output buffers. The description below follows [Ihab's circuit](../../simulations/sap-1/ihab-mahiaoui/Our_8Bit_Computer.circ); the same component arrangement is present on Badreddine's assembled canvas.
 
 ## Operation

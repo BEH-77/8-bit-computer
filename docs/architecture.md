@@ -1,53 +1,88 @@
-# Architecture
+# SAP-1 Architecture and Multiplication Extension
 
-## Experimental multiplication
+## Architectural baseline
 
-The experimental copies connect the memory and datapath through the W-Bus. A synchronous enable holds the six-phase instruction ring during arithmetic while the arithmetic controller continues to receive CLK. [Circuits and measurements](multiplication/README.md)
+The computer follows the SAP-1 register-transfer model with a shared eight-bit W-Bus, four-bit addresses, and a unified 16-byte instruction/data RAM. An instruction contains a four-bit opcode and four-bit address. The experimental MUL instruction writes a 16-bit result through two architectural bytes. [[1]](references.md#ref-1)
 
-The design follows SAP-1: an eight-bit shared transfer bus, four-bit memory addresses, separate instruction and operand storage, and a gate-based control unit. Ihab's signed decimal display extends the output presentation without adding CPU instructions.
+| State element | Experimental organization | Function |
+|---|---|---|
+| PC | Four-bit register and incrementer | Next instruction address, modulo 16 |
+| MAR | Four-bit register | Stable RAM address |
+| IR | Two four-bit registers | Opcode in bits 7–4 and address in bits 3–0 |
+| A | Two four-bit registers | Accumulator and low product byte |
+| B | Two four-bit registers | Memory operand, retained during arithmetic |
+| R | Eight-bit register | High product byte |
+| OUT_BYTE | Two four-bit registers | Retained output byte |
+| PHASE | Six-bit register | Rotating instruction phase |
+| RAM | 16 × 8, separate data inputs/outputs | Externally programmed instructions and data |
 
-## Circuit organization
+The ALU computes `LEFT + (B XOR SUBTRACT) + SUBTRACT`. Two cascaded four-bit adders provide the eight-bit result and final CARRY. During base ADD/SUB, LEFT comes from A. M1 and M2 route their working low or upper byte into LEFT and reuse CARRY. M3 and M4 have dedicated arithmetic paths. [ALU details](components/alu.md).
 
-Both files contain a single `main` circuit and use built-in Logisim libraries. Component names in this documentation refer to regions on those canvases.
+## Original submissions and experimental computers
 
-| File | Saved version | Contents |
-| --- | --- | --- |
-| [Badreddine's circuit](../simulations/sap-1/badreddine-el-habra/sap1-pc-memory-control.circ) | 4.1.0 | PC, MAR, RAM, IR, clock logic, ring counter, decoder, control matrix, plus Ihab's datapath and displays |
-| [Ihab's circuit](../simulations/sap-1/ihab-mahiaoui/Our_8Bit_Computer.circ) | 5.0.0 | A, B, ALU, OUT, binary/signed displays, and PC/MAR/RAM/IR regions; no ring counter, instruction decoder, or control matrix |
+| Property | Original submissions in simulations/sap-1 | Experimental multiplication computers |
+|---|---|---|
+| PC and timing storage | J-K flip-flop networks | Four-bit enabled PC and six-bit enabled ring |
+| Register loading | Manual active-low load pins on the datapath | Active-high enables from integrated control |
+| Datapath clock/reset | Manual CLK and grounded clears on A/B/OUT | Common selected clock and RESET |
+| Arithmetic completion | Base eight-bit arithmetic | START, BUSY, DONE and product write-back |
+| Display | LEDs and signed decimal conversion | Named output pins and the same signed conversion function |
+| Verification scope | Historical contributor subsystem reports | Exhaustive arithmetic benches and sampled complete programs |
 
-Badreddine's current file has 254 component records and 1,117 wire records; Ihab's has 165 and 731. These are structural observations, not test results. The files overlap but contain distinct work, so both are retained. Directory names identify their development context rather than exclusive authorship of everything on the canvas.
+Badreddine's archived file identifies version 4.1.0. Ihab's identifies 5.0.0. Both contain PC/memory and datapath regions. Only Badreddine's includes the ring, decoder, and control matrix. Their local coordinates and annotations are described in [simulation notes](../simulations/sap-1/README.md). These files remain the source records for the component contributions.
 
-## Datapath
+## Integrated data transfers
 
-| Component | Storage or width | Role |
-| --- | --- | --- |
-| Program Counter | Four J-K flip-flops | Supplies the next instruction address |
-| MAR | One four-bit register | Holds the memory address |
-| RAM | 16 × 8 bits | Stores instructions and data |
-| IR | Two four-bit registers | Holds the instruction's operation and address fields |
-| Accumulator A | Two four-bit registers | Holds the first operand or arithmetic result; can drive the W-Bus |
-| B register | Two four-bit registers | Holds the second arithmetic operand |
-| Adder/subtractor | Two four-bit adders with XOR conditioning | Computes an eight-bit sum or difference; can drive the W-Bus |
-| OUT | Two four-bit registers | Holds the value shown by the binary and signed decimal displays |
+```mermaid
+flowchart LR
+  PC["PC 4"] --> BUS["W-Bus 8"]
+  BUS --> MAR["MAR 4"]
+  MAR --> RAM["RAM 16 x 8"]
+  RAM --> BUS
+  BUS --> IR["IR 8"]
+  IR --> BUS
+  BUS --> A["A 8"]
+  BUS --> B["B 8"]
+  A --> BUS
+  A --> ALU["ALU 8 with carry"]
+  B --> ALU
+  ALU --> BUS
+  A --> MUL["Selected multiplier"]
+  B --> MUL
+  MUL -->|LOW| BUS
+  MUL -->|HIGH| R["R 8"]
+  BUS --> OUT["OUT_BYTE 8"]
+```
 
-The RAM address width is explicit in both files. Its eight-bit data width comes from the matching Logisim defaults; see [RAM](components/ram.md). A, B, and OUT use active-low load requests and a shared datapath clock. A and the ALU have separately enabled bus drivers; B and OUT do not drive the bus.
+*Figure 1. Logical datapath of each multiplication computer. Controlled buffers qualify the six bus sources. The M1/M2 arithmetic unit also exchanges LEFT, SUM, and CARRY with the shared ALU.*
 
-The intended instruction flow is PC → MAR → RAM → IR for fetch. Memory operands then travel through the W-Bus into A or B. The ALU uses A and B continuously, and its result can return through the bus to A. `OUT` transfers A to the output register. This describes the intended sequencing; complete instruction execution has not been demonstrated.
+The PC and IR address drivers zero-extend their nibbles before driving the bus. MAR captures only its low nibble. IR captures the complete instruction byte. RAM uses asynchronous reads, rising-edge programming writes, and nonvolatile simulation storage so that CPU reset retains the uploaded program. CPU instructions read RAM. The programming interface writes it.
 
-## Control integration
+## Clock, phase and arithmetic control
 
-The ring counter supplies a six-line timing interface. The instruction decoder has five labeled outputs: `LDA`, `ADD`, `SUB`, `OUT`, and `HLT`. The control matrix combines timing and instruction selection to generate transfer controls.
+AUTO selects the built-in oscillator or manual CLK. Every functional register uses a rising edge. RESET clears registers and arithmetic state. PHASE clears to zero, while the T1 decoder treats all-zero state as the first fetch phase. The first active edge advances PHASE to T2. Subsequent phases rotate one-hot until T6 returns to T1.
 
-The current assembled canvas is not yet an automatically controlled CPU:
+| Phase | Active transfer for a memory arithmetic instruction |
+|---|---|
+| T1 | PC drives W-Bus, MAR loads |
+| T2 | PC increments |
+| T3 | RAM drives W-Bus, IR loads |
+| T4 | IR address drives W-Bus, MAR loads |
+| T5 | RAM drives W-Bus, B loads |
+| T6, initialization | START accepted once, working state initializes |
+| T6, computation | BUSY holds the main ring, arithmetic state advances |
+| T6, retirement | DONE permits LOW → A and HIGH → R, then T1 resumes |
 
-- Datapath inputs `LA_N`, `LB_N`, `LO_N`, `EA`, `EU`, and `SU` remain manual pins. Wire inspection finds no connection from the corresponding matrix outputs to these pins.
-- A, B, and OUT share the datapath `CLK` pin, separate from the PC/control clock network. Their clear inputs are grounded in both files.
-- Matrix labels `La`, `Lb`, `Lo`, `Ea`, `Eu`, and `Su` suggest the corresponding functions, but load polarity and timing must be reconciled before wiring the interfaces.
+The control equations use `E = RUN AND T6 AND MUL`, `START = E AND NOT(BUSY OR DONE)`, and `COMMIT = E AND DONE`. The ring advances when the processor is running and `NOT(E AND NOT DONE)`. DONE suppresses a second START during retirement. Architectural A and B hold while the working registers iterate. The [instruction specification](instruction-set.md) gives exact instruction effects.
 
-Badreddine is responsible for integration following Ihab's reported handoff. The next work is to connect the control interfaces, agree on clock/reset behavior, check bus ownership, and run complete programs. Existing subsystem reports are preserved in [testing](testing.md); they do not establish a pass for this assembled version.
+`DRIVERS[4:0]` reports the result, ALU, A, RAM, and address-driver enables. The PC and IR address enables occupy the same indicator bit and occur in different phases. W-Bus may be undriven during idle phases. The tests require a defined value whenever one driver is active.
 
-## Source details to keep in mind
+## Instrumentation and presentation
 
-The control matrix is mistakenly headed `4 to 5 decoder`, duplicating the actual decoder's heading. The MAR heading spells “Adress”. These annotations are unchanged in the circuits; the documentation uses the intended component names.
+`ITERATIONS` and `ARITH_CYCLES` are nine-bit measurement registers. START clears them. STEP increments both during multiplication. They have sufficient width for the largest 255-edge run and are excluded from the hardware comparison. `WORK_LOW` and `WORK_HIGH` expose intermediate arithmetic bytes.
 
-The ALU wraps at eight bits and has no carry/overflow flag register. The signed display interprets OUT as two's complement, from -128 to +127. Its divide-by-10 components are display conversion logic, not a division instruction.
+The OUT conversion interprets its input as an eight-bit two's-complement value and emits MINUS, HUNDREDS, TENS, and UNITS. Its built-in divide-by-ten primitives implement decimal presentation. The multiplier cores contain explicit hardware arithmetic. [Registers and displays](components/registers-and-displays.md).
+
+## Verification boundary
+
+The experimental circuits passed exhaustive arithmetic-unit tests and selected complete instruction programs. This establishes arithmetic values and the exercised control sequences in Logisim. Common RAM timing, wire loading, setup/hold margins, and a physical maximum clock frequency remain uncharacterized. [Methodology](multiplication/methodology.md).

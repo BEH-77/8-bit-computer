@@ -1,12 +1,14 @@
-# Testing
+# Verification Record
 
 ## Experimental multiplication
 
-Logisim Evolution 4.1.0 now runs automated standalone and CPU program regressions on the experimental copies. The historical manual results below concern the archived submissions. [Circuits and measurements](multiplication/README.md)
+Each multiplication arithmetic bench passed all 65,536 unsigned input pairs in Logisim Evolution 4.1.0. Each complete computer passed the 22 documented operand pairs and program regressions for reset, consecutive MUL, legacy instructions, bus ownership, PC wraparound, and output retention. The [methodology](multiplication/methodology.md) defines coverage and pulse boundaries. The [test guide](multiplication/testing.md) links the saved results and commands.
 
-## Archived SAP-1 submissions
+Standalone correctness and sampled complete programs support different claims. The complete computer has not been exhaustively tested over every possible RAM image or interruption sequence. Circuit timing estimates remain analytical.
 
-The original component results come from Badreddine's and Ihab's manual Logisim Evolution reports. They have not been independently reproduced. See the experimental section above for the automated suite.
+## Historical SAP-1 evidence
+
+The following records preserve the contributors' reports for their original component and subsystem work. Their exact simulation revisions and most input sequences were not supplied. They describe the archived submissions under simulations/sap-1.
 
 ## Reported component tests
 
@@ -43,23 +45,13 @@ The [decimal-display examples](components/registers-and-displays.md#decimal-disp
 | Ihab's B-register/ALU path | Basic combined operation passed, reported by Ihab |
 | All of Ihab's components together | Complete pass not established by the supplied report |
 | Assembled control and datapath | Both sections are present in Badreddine's current file; control and clock interfaces remain incomplete |
-| Complete instruction/program execution | Pending; no complete SAP-1 pass reported |
+| Complete instruction/program execution in archived canvases | Pending in the historical reports |
 
 The reports do not identify the exact circuit revision or Logisim version used for each test. In particular, Badreddine's earlier subsystem result must not be extended to the current assembled canvas without a new run. The files' saved source versions are recorded in [simulation notes](../simulations/sap-1/README.md).
 
-## Static review
 
-Both current `.circ` files were parsed as XML. The review checked circuit/library inventories, explicit register widths, RAM settings, annotations, and selected wire connections. Version-matched Logisim source definitions were used where attributes were omitted. Checksums confirmed that the documentation edits did not change either supplied circuit.
+## Evidence interpretation
 
-No Logisim GUI execution or functional simulation was performed during this review. XML parsing and wire inspection establish structure, not correct execution.
+**VERIFIED IN LOGISIM** denotes arithmetic and program assertions evaluated by the Logisim simulation engine. **THEORETICALLY ANALYZED** denotes recurrence proofs and depth/area assumptions. Physical timing and comprehensive original-display behavior are **NOT VERIFIED**. No present result relies solely on an external arithmetic reference model.
 
-## Next verification work
-
-1. Record the PC/memory operating procedure: startup, manual/automatic clock selection, memory programming and readback, and register load/hold behavior. Account for the two files' different RAM trigger settings.
-2. Transcribe the decoder truth table and control matrix's timing-state table. Check reset initialization, timing order, and halt behavior.
-3. Connect and verify datapath controls, clock, and reset. Check active levels and ensure only the selected source drives the W-Bus.
-4. Record A/B load/hold and ALU operand cases, including nibble carry, subtraction, and eight-bit wraparound.
-5. Check OUT retention, LED bit order, and all expected signed-display cases.
-6. Run complete `LDA`, `ADD`, `SUB`, `OUT`, and `HLT` sequences, then small programs with stated memory images and expected final values.
-
-For each run, record the circuit path and commit, Logisim version, initial state or memory contents, input/clock sequence, expected values, observed values, and pass/fail result. Keep proposed cases separate from executed results. Add screenshots or traces alongside the corresponding record when available; there are no evidence artifacts to link yet.
+The archived source descriptions were checked against component records and selected wires. The current arithmetic reports also use saved CPU measurements, standalone distributions, and traces. [Original circuit notes](../simulations/sap-1/README.md).
