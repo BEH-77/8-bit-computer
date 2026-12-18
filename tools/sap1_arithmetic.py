@@ -82,8 +82,10 @@ def bench(project, arithmetic, alu, measures):
     return c
 
 
-def decoder(project):
+def decoder(project, with_division):
     ops = (("LDA", 0), ("ADD", 1), ("SUB", 2), ("MUL", 3), ("OUT", 14), ("HLT", 15))
+    if with_division:
+        ops += (("DIV", 4),)
     c = Circuit(project, "Opcode Decoder", (("OPCODE", 4),),
                 tuple((op, 1) for op, _ in ops))
     opcode = c.net("OPCODE", 4)
@@ -125,9 +127,9 @@ def display(project):
     return c
 
 
-def computer(project, mul, alu, measures):
+def computer(project, mul, alu, measures, division=None):
     """Rewire the preserved canvases' SAP-1 data transfers as one clock domain."""
-    dec, ring, digits = decoder(project), sequencer(project), display(project)
+    dec, ring, digits = decoder(project, division is not None), sequencer(project), display(project)
     inputs = (("CLK", 1), ("RESET", 1), ("PROGRAM", 1), ("WRITE", 1),
               ("ADDRESS", 4), ("DATA", 8), ("AUTO", 1))
     outputs = (("A", 8), ("B", 8), ("R", 8), ("OUT_BYTE", 8), ("PC", 4),
@@ -136,7 +138,7 @@ def computer(project, mul, alu, measures):
                ("WORK_LOW", 8), ("WORK_HIGH", 8), ("DIV_ZERO", 1), ("COMMIT", 1),
                ("MINUS", 1), ("HUNDREDS", 4), ("TENS", 4), ("UNITS", 4),
                ("STEP", 1), ("CORRECT", 1)) + BENCH_OUTPUTS
-    unit = mul
+    unit = division or mul
     c = Circuit(project, "main", inputs, outputs, caption=f"SAP-1  /  {unit.name}", columns=5)
     a, b, bus, pc, mar, ir = (c.net(name, width) for name, width in
                              (("A", 8), ("B", 8), ("W_BUS", 8), ("PC", 4),
@@ -144,6 +146,7 @@ def computer(project, mul, alu, measures):
     program, reset = c.net("PROGRAM", 1), c.net("RESET", 1)
     t1, t2, t3, t4, t5, t6 = [c.net(f"T{i}", 1) for i in range(1, 7)]
     lda, add, sub, op_mul, out, hlt = [c.net(op, 1) for op in ("LDA", "ADD", "SUB", "MUL", "OUT", "HLT")]
+    op_div = c.net("DIV", 1) if division else c.const(1)
     busy, done = c.net("BUSY", 1), c.net("DONE", 1)
     c.heading("Clock source  /  single step or automatic ticks")
     x, y = c.slot()
@@ -157,7 +160,7 @@ def computer(project, mul, alu, measures):
     active = c.gate("NOR", "RUN", reset, program)
     c.gate("AND", "HALTED", active, t4, hlt)
     proceed = c.gate("AND", "PROCEED", active, c.gate("NOT", "NO_HALT", c.net("HALTED", 1)))
-    is_arithmetic = op_mul
+    is_arithmetic = c.gate("OR", "ARITHMETIC_OP", op_mul, op_div) if division else op_mul
     is_alu = c.gate("OR", "ADD_OR_SUB", add, sub)
     loads_b = c.gate("OR", "OPERAND_B_OP", is_alu, is_arithmetic)
     memory_op = c.gate("OR", "MEMORY_OP", lda, loads_b)
@@ -178,7 +181,9 @@ def computer(project, mul, alu, measures):
     load_a = c.gate("AND", "LOAD_A_MEM", operand, lda)
     eu = c.gate("AND", "EU", proceed, t6, is_alu)
     ea = c.gate("AND", "EA", proceed, t4, out)
-    write_result = commit
+    error = c.net("UNIT_ERROR", 1) if division else c.const(1)
+    write_result = c.gate("AND", "RESULT_ENABLE", commit,
+                          c.gate("NOT", "VALID_RESULT", error)) if division else commit
     la = c.gate("OR", "LA", load_a, eu, write_result)
     c.heading("Base SAP-1  /  program memory and W-Bus")
     c.register("PC", c.adder("PC_INC", pc, c.const(4, 1)), cp)
@@ -209,19 +214,32 @@ def computer(project, mul, alu, measures):
         mul_left = c.net("MUL_LEFT", 8)
         alu_left = c.switch("LEFT_MUL_ROUTE", op_mul, a, mul_left)
         alu_sub = c.gate("AND", "BASE_SUB", c.gate("NOT", "NOT_MUL", op_mul), sub)
+    if division and "LEFT" in division.outputs:
+        alu_left = c.switch("LEFT_DIV_ROUTE", op_div, alu_left, c.net("DIV_LEFT", 8))
+        alu_sub = c.switch("DIV_SU_ROUTE", op_div, alu_sub, c.net("DIV_SUBTRACT", 1))
     c.instance(alu, c.interface(alu, LEFT=alu_left, SUBTRACT=alu_sub))
-    pins = c.interface(mul)
-    for label, width in mul.outputs.items():
-        pins[label] = c.net("MUL_" + label, width)
-    c.instance(mul, pins)
+    for child, opcode, prefix in ((mul, op_mul, "MUL"), (division, op_div, "DIV")):
+        if child is None:
+            continue
+        pins = c.interface(child)
+        if division:
+            pins["START"] = c.gate("AND", prefix + "_START", start, opcode)
+        for label, width in child.outputs.items():
+            pins[label] = c.net(prefix + "_" + label, width)
+        c.instance(child, pins)
     for label, result, width in (("BUSY", "BUSY", 1), ("DONE", "DONE", 1),
             ("STEP", "STEP", 1), ("CORRECT", "CORRECT", 1),
             ("LOW", "WORK_LOW", 8), ("HIGH", "WORK_HIGH", 8), ("ERROR_ZERO", "UNIT_ERROR", 1)):
         mul_out = c.net("MUL_" + label, width)
-        if label != "ERROR_ZERO":
+        if division:
+            c.switch(result, op_div, mul_out, c.net("DIV_" + label, width))
+        elif label != "ERROR_ZERO":
             c.alias(c.net(result, width), mul_out)
     c.register("R", c.net("WORK_HIGH", 8), write_result)
-    c.alias(c.net("DIV_ZERO", 1), c.const(1))
+    if division:
+        c.register("DIV_ZERO", error, c.gate("AND", "DIV_FLAG_LOAD", commit, op_div))
+    else:
+        c.alias(c.net("DIV_ZERO", 1), c.const(1))
     c.heading("Instrumentation  /  iteration and arithmetic-cycle counters")
     c.instance(measures, c.interface(measures))
     c.finish()

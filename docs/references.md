@@ -1,6 +1,6 @@
 # References
 
-The numbered references below apply throughout the repository. Equations describing the implemented datapaths are derived from the circuit connections. Experimental values are supported by the repository's [measurement records](multiplication/results/) and [verification procedure](multiplication/testing.md).
+The numbered references below apply throughout the repository. Equations describing the implemented datapaths are derived from the circuit connections. The [multiplication tests](multiplication/testing.md) and [division tests](division/testing.md) link to the measurement records and explain how to reproduce the results.
 
 <a id="ref-1"></a>
 [1] A. P. Malvino and J. A. Brown, *Digital Computer Electronics*, 3rd ed. Lake Forest, IL, USA, Glencoe/McGraw-Hill, 1993. ISBN 0-02-800594-5. The SAP-1 architecture provides the project's instruction and datapath model. Bibliographic details were verified against the title and copyright pages. [University-hosted book scan](https://ocw.cs.pub.ro/courses/_media/soc/cursuri/367026792-digital-computer-electronics-albert-paul-malvino-and-jerald-a-brown-pdf_1_.pdf).
@@ -21,3 +21,6 @@ The numbered references below apply throughout the repository. Equations describ
 [6] Logisim-evolution Developers, “CircuitState.java” and “Propagator.java,” Logisim-evolution source code, tag v4.1.0. The automated fixture uses this simulation engine to evaluate the saved circuits after each input transition. [Circuit-state source](https://github.com/logisim-evolution/logisim-evolution/blob/v4.1.0/src/main/java/com/cburch/logisim/circuit/CircuitState.java), [propagator source](https://github.com/logisim-evolution/logisim-evolution/blob/v4.1.0/src/main/java/com/cburch/logisim/circuit/Propagator.java).
 
 Online references were checked on December 18, 2026. Historical contributor test reports are retained in [testing](testing.md). Their original narratives are available only through the repository's contribution records, so they are treated as reported observations.
+
+<a id="ref-7"></a>
+[7] J. E. Robertson, “A New Class of Digital Division Methods,” *IRE Transactions on Electronic Computers*, vol. EC-7, no. 3, pp. 218–222, Sep. 1958, doi 10.1109/TEC.1958.5222579. This publication provides historical context for quotient-digit selection. The project D4 uses the explicitly documented nonredundant digits 0–3 and parallel trial subtraction. Bibliographic details were checked against registered DOI metadata and a university arithmetic-course bibliography. [DOI](https://doi.org/10.1109/TEC.1958.5222579), [university bibliography](https://www.ece.ucdavis.edu/~vojin/CLASSES/EPFL/Course-Description.htm).

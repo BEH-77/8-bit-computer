@@ -1,5 +1,12 @@
 # Changelog
 
+## Hardware division and verification — December 18, 2026
+
+- Standardized the four division reports with invariants, exact widths, control states, measured traces, and error behavior.
+- Documented valid-input and error-input statistics with explicit divider-only and complete-extension cost boundaries.
+- Added measurement-based charts and an eight-way discussion of latency, hardware and a proposed shared arithmetic unit.
+- Added four division computers that retain binary multiplication, with automated tests for arithmetic, instruction timing, and divide-by-zero behavior.
+
 ## Documentation revision — December 18, 2026
 
 - Reorganized the research entry point, architecture and instruction specification around the executable multiplication computers.
