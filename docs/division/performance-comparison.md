@@ -72,7 +72,7 @@ Radix-4 minimizes the worst-case valid work count at four edges and the worst-ca
 
 Non-restoring division illustrates signed remainder feedback and ALU reuse. Optimized restoring already avoids an extra restoration edge, so D3's correction can make it slower in this comparison. Its larger signed state and control are justified by the recurrence rather than by an observed edge-count improvement.
 
-[Overall recommendation and resource-sharing proposal](../arithmetic-performance-comparison.md).
+[Overall recommendation and implemented resource sharing](../arithmetic-performance-comparison.md).
 
 ## Reproduction
 

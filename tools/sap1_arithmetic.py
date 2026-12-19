@@ -127,7 +127,7 @@ def display(project):
     return c
 
 
-def computer(project, mul, alu, measures, division=None):
+def computer(project, mul, alu, measures, division=None, shared=False):
     """Rewire the preserved canvases' SAP-1 data transfers as one clock domain."""
     dec, ring, digits = decoder(project, division is not None), sequencer(project), display(project)
     inputs = (("CLK", 1), ("RESET", 1), ("PROGRAM", 1), ("WRITE", 1),
@@ -146,7 +146,7 @@ def computer(project, mul, alu, measures, division=None):
     program, reset = c.net("PROGRAM", 1), c.net("RESET", 1)
     t1, t2, t3, t4, t5, t6 = [c.net(f"T{i}", 1) for i in range(1, 7)]
     lda, add, sub, op_mul, out, hlt = [c.net(op, 1) for op in ("LDA", "ADD", "SUB", "MUL", "OUT", "HLT")]
-    op_div = c.net("DIV", 1) if division else c.const(1)
+    op_div = c.net("DIV", 1) if division else None
     busy, done = c.net("BUSY", 1), c.net("DONE", 1)
     c.heading("Clock source  /  single step or automatic ticks")
     x, y = c.slot()
@@ -181,7 +181,7 @@ def computer(project, mul, alu, measures, division=None):
     load_a = c.gate("AND", "LOAD_A_MEM", operand, lda)
     eu = c.gate("AND", "EU", proceed, t6, is_alu)
     ea = c.gate("AND", "EA", proceed, t4, out)
-    error = c.net("UNIT_ERROR", 1) if division else c.const(1)
+    error = c.net("UNIT_ERROR", 1) if division else None
     write_result = c.gate("AND", "RESULT_ENABLE", commit,
                           c.gate("NOT", "VALID_RESULT", error)) if division else commit
     la = c.gate("OR", "LA", load_a, eu, write_result)
@@ -210,19 +210,25 @@ def computer(project, mul, alu, measures, division=None):
     c.heading("Arithmetic extension  /  shared ALU and result register")
     alu_left = a
     alu_sub = sub
-    if "LEFT" in mul.outputs:
+    if shared:
+        alu_left = c.switch("LEFT_SHARED_ROUTE", is_arithmetic, a, c.net("ARITH_LEFT", 8))
+        alu_sub = c.switch("SHARED_SU_ROUTE", is_arithmetic, sub, c.net("ARITH_SUBTRACT", 1))
+    if not shared and "LEFT" in mul.outputs:
         mul_left = c.net("MUL_LEFT", 8)
         alu_left = c.switch("LEFT_MUL_ROUTE", op_mul, a, mul_left)
         alu_sub = c.gate("AND", "BASE_SUB", c.gate("NOT", "NOT_MUL", op_mul), sub)
-    if division and "LEFT" in division.outputs:
+    if not shared and division and "LEFT" in division.outputs:
         alu_left = c.switch("LEFT_DIV_ROUTE", op_div, alu_left, c.net("DIV_LEFT", 8))
         alu_sub = c.switch("DIV_SU_ROUTE", op_div, alu_sub, c.net("DIV_SUBTRACT", 1))
     c.instance(alu, c.interface(alu, LEFT=alu_left, SUBTRACT=alu_sub))
-    for child, opcode, prefix in ((mul, op_mul, "MUL"), (division, op_div, "DIV")):
+    units = ((mul, is_arithmetic, "ARITH"),) if shared else ((mul, op_mul, "MUL"), (division, op_div, "DIV"))
+    for child, opcode, prefix in units:
         if child is None:
             continue
         pins = c.interface(child)
-        if division:
+        if shared:
+            pins["DIVISION"] = op_div
+        if division and not shared:
             pins["START"] = c.gate("AND", prefix + "_START", start, opcode)
         for label, width in child.outputs.items():
             pins[label] = c.net(prefix + "_" + label, width)
@@ -230,8 +236,10 @@ def computer(project, mul, alu, measures, division=None):
     for label, result, width in (("BUSY", "BUSY", 1), ("DONE", "DONE", 1),
             ("STEP", "STEP", 1), ("CORRECT", "CORRECT", 1),
             ("LOW", "WORK_LOW", 8), ("HIGH", "WORK_HIGH", 8), ("ERROR_ZERO", "UNIT_ERROR", 1)):
-        mul_out = c.net("MUL_" + label, width)
-        if division:
+        mul_out = c.net(("ARITH_" if shared else "MUL_") + label, width)
+        if shared:
+            c.alias(c.net(result, width), mul_out)
+        elif division:
             c.switch(result, op_div, mul_out, c.net("DIV_" + label, width))
         elif label != "ERROR_ZERO":
             c.alias(c.net(result, width), mul_out)

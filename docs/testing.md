@@ -10,6 +10,10 @@ Standalone correctness and sampled complete programs support different claims. T
 
 Each divider passed all 65,280 valid unsigned operand pairs and separately all 256 zero-divisor inputs. Every valid result satisfies a = bq + r and 0 ≤ r < b. Each complete computer also passed the 24 named pairs, consecutive arithmetic, reset, bus, base-instruction, and mixed MUL/DIV error-preservation regressions. [Division methodology](division/methodology.md), [test evidence](division/testing.md).
 
+## Final integrated validation
+
+The ninth computer, expanded regressions and clean-clone reproduction are recorded in [final verification](final/verification.md). The [experimentation guide](experimentation-guide.md) documents commands and safe output destinations. New tests include 128 seeded complete programs per mode, arithmetic oscillator execution, multi-stage reset, D3 correction reset, DIV_ZERO preservation across MUL, and ready-to-load demonstration images.
+
 ## Historical SAP-1 evidence
 
 The following records preserve the contributors' reports for their original component and subsystem work. Their exact simulation revisions and most input sequences were not supplied. They describe the archived submissions under simulations/sap-1.

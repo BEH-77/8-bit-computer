@@ -37,7 +37,7 @@ flowchart LR
   DEC --> CTRL["BUSY / DONE"]
 ```
 
-*Figure 1. Implemented arithmetic data path. Fixed shifts are splitter wiring, and all feedback crosses working registers.*
+*Figure 1. Implemented arithmetic data path. All feedback crosses working registers.*
 
 ## Integration into SAP-1
 
@@ -106,3 +106,7 @@ The recurrence has a simple invariant and uses the shared ALU carry directly. It
 ![Repeated Addition arithmetic subcircuit](figures/01-repeated-addition.png)
 
 *Figure 3. Actual Logisim export of Repeated_Addition. The named tunnels expose the connections used in Figure 1. For detailed inspection, open the circuit and select the named subcircuit.*
+
+## Run an experiment
+
+Use the [circuit index and step-by-step guide](../experimentation-guide.md) for bench inputs, CPU programming, manual/automatic clocking, and pulse boundaries. The [demonstration catalogue](../../programs/README.md) supplies tested RAM images.

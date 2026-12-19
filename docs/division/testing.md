@@ -20,7 +20,7 @@ The 20 valid CPU cases are 0/1, 0/255, 1/1, 1/2, 5/10, 10/2, 23/5, 100/3, 127/7,
 | Program or condition | Verified observation |
 |---|---|
 | Consecutive DIV | 255/3 gives 85 remainder 0, then 85/3 gives 28 remainder 1 |
-| Mixed MUL/DIV | MUL 255×3 creates A = 253 and R = 2, DIV by zero preserves both, then DIV by 3 gives A = 84 and R = 1 and clears the flag |
+| Mixed MUL/DIV | MUL 255×3 creates A = 253 and R = 2, DIV by zero preserves both, then MUL by 3 preserves the error flag while producing A = 247 and R = 2; valid DIV by 3 gives A = 82 and R = 1 and clears the flag |
 | Reset immediately after START | BUSY/DONE and architectural registers clear, PC returns to zero, counters clear, program reruns |
 | Base instruction regression | LDA, ADD/SUB byte wraparound, OUT retention, signed output examples, HLT |
 | PC and control | Reserved-opcode traversal, modulo-16 PC wraparound, ring hold during arithmetic |
@@ -31,7 +31,7 @@ The error-flag register updates only on DIV retirement. A valid DIV writes zero,
 
 ## Execute the experiment
 
-Run from the repository root with the local paths configured for Java 21+ and Logisim 4.1.0.
+Run from the repository root with the local paths configured for JDK 21 and Logisim 4.1.0.
 
 ```sh
 export LOGISIM_JAR=/usr/share/java/logisim-evolution/logisim-evolution.jar
@@ -42,7 +42,7 @@ RESULTS=/tmp/sap1-div-exhaustive tests/arithmetic/run-division.sh --exhaustive
 
 The first command executes named unit vectors and complete-CPU regressions. The second also evaluates all 65,536 input pairs per standalone bench. Use separate RESULTS directories to retain the published evidence. The [Java fixture](../../tests/arithmetic/LogisimArithmetic.java) loads the actual circuit and applies input and clock transitions through the Logisim engine. Its integer arithmetic supplies the expected result, while the circuit computes the observed one.
 
-The unchanged multiplication suite is available through `tests/arithmetic/run.sh`. Its documents and saved data remain those of the committed multiplication baseline. [Multiplication testing](../multiplication/testing.md).
+The multiplication suite is available through `tests/arithmetic/run.sh`. Its documents and saved data remain those of the committed multiplication baseline. [Multiplication testing](../multiplication/testing.md).
 
 ## Manual observation
 
@@ -57,3 +57,9 @@ For independent arithmetic, select `Arithmetic_Bench`. Set A and B, reset, hold 
 Each report links the measured 23/5 trace. Edge 0 is initialization. For D3, HIGH shows only bits 7–0 of the nine-bit signed remainder. Its signed interpretation in the report is derived from the known remainder bound for divisor 5. The saved CSV remains the observed byte record.
 
 Histograms retain aggregate counts, including the final-correction category. They do not retain a separate row for every pair. Complete-computer CSVs contain the 24 named cases. Critical-path and area–delay figures remain models under the documented assumptions. [Comparative results](performance-comparison.md).
+
+## Final regression expansion
+
+The final audit reruns the named cases and checks 128 complete programs per selected mode with seed 2305. It exercises arithmetic under the automatic oscillator, ADD/SUB after arithmetic, preservation of R and OUT, mixed/error sequences in DIV-capable computers, reset across execution edges, and D3 correction reset. The instruction helper checks that MUL retains the previous DIV_ZERO value. Demonstration RAM images are loaded from their actual files and compared with a program oracle at every retirement. [Final verification](../final/verification.md).
+
+Use the portable runner `python tests/arithmetic/run.py all --jar /path/to/logisim.jar` from the repository root. New measurements default to ignored `.results/`; the legacy shell runners now also use ignored destinations. The [experimentation guide](../experimentation-guide.md#6-automated-reproduction) documents explicit evidence updates, exhaustive options, generation, inventories and figures.

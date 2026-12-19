@@ -14,7 +14,7 @@ The experimental computers interpret IR bits 7–4 as the opcode and bits 3–0 
 | OUT | 1110 | OUT_BYTE ← A | 6 |
 | HLT | 1111 | Hold sequencer at T4 | Three fetch edges, then halt asserted |
 
-All eight experimental computers support MUL. Only the four division computers implement DIV. The multiplication-only computers treat 0100 as reserved. Reserved opcodes traverse the six phases without architectural data writes. The tests exercise opcode 0101 as a representative reserved instruction. R changes on successful MUL/DIV write-back or reset. Base instructions retain R. PC increments once at T2 and wraps modulo 16.
+All nine experimental computers support MUL. The four division references and the final shared computer implement DIV. The multiplication-only computers treat 0100 as reserved. Reserved opcodes traverse the six phases without architectural data writes. The tests exercise opcode 0101 as a representative reserved instruction. R changes on successful MUL/DIV write-back or reset. Base instructions retain R. PC increments once at T2 and wraps modulo 16.
 
 ## Multiplication execution
 
@@ -50,3 +50,5 @@ DIV uses the same three fetch, two operand, one initialization and one retiremen
 A zero divisor completes at initialization, inhibits both A and R result writes, asserts DIV_ZERO at retirement, and resumes fetch. Total latency is seven edges. A valid DIV clears DIV_ZERO. MUL and base instructions preserve the flag. RESET clears it.
 
 The division demo stores `0E 4F E0 F0` at addresses 0–3, 23 at E, and 5 at F. It halts with A = 4, R = 3, and OUT_BYTE = 4. All division computers retain opcode 0011 for binary shift-and-add MUL. Other reserved opcodes have the base no-write behavior.
+
+The final shared computer takes eight work edges for MUL and valid DIV, hence fifteen total instruction edges. R and DIV_ZERO are observable through simulator pins only; no existing instruction reads them into A, writes RAM, or branches on an error. [Tested complete programs](../programs/README.md).

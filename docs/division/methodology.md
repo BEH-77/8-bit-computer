@@ -71,6 +71,6 @@ Conditional time and area–delay indices use the same formula $T^*=N d$ and $AD
 
 ## Reproducibility and limitations
 
-Use [run-division.sh](../../tests/arithmetic/run-division.sh) with Java 21+ and the Logisim 4.1.0 JAR, as specified in [testing](testing.md). Stable operands, one accepted START pulse, reset initial state, and combinational settling between transitions are required.
+Use [run-division.sh](../../tests/arithmetic/run-division.sh) with JDK 21 and the Logisim 4.1.0 JAR, as specified in [testing](testing.md). Stable operands, one accepted START pulse, reset initial state, and combinational settling between transitions are required.
 
 Exhaustive standalone coverage applies to unsigned arithmetic and the specified zero-divisor response. Sampled CPU tests establish the exercised instruction sequences. Physical delay, metastability, arbitrary programs, arbitrary reset instants, and signed division are outside the measured coverage. Mathematical signed intermediates in D3 do not change the unsigned input/output specification.

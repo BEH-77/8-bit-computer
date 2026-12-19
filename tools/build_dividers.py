@@ -112,7 +112,7 @@ def radix4(project):
     return c
 
 
-if __name__ == "__main__":
+def generate(destination=ROOT / "simulations/division/ihab-mahiaoui"):
     for file, fn in (("01-repeated-subtraction", repeated), ("02-restoring-division", restoring),
                      ("03-non-restoring-division", nonrestoring), ("04-radix-4-divider", radix4)):
         project = Project()
@@ -120,4 +120,12 @@ if __name__ == "__main__":
         alu, measures = sap_alu(project), monitor(project)
         bench(project, div, alu, measures)
         computer(project, mul, alu, measures, division=div)
-        project.save(ROOT / "simulations/division/ihab-mahiaoui" / (file + ".circ"))
+        project.save(destination / (file + ".circ"))
+
+
+if __name__ == "__main__":
+    import argparse
+    from pathlib import Path
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=ROOT / "simulations/division/ihab-mahiaoui")
+    generate(parser.parse_args().output)

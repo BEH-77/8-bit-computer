@@ -1,6 +1,6 @@
 # Optimized Restoring Division
 
-**Division lead · IHAB MAHIAOUI** ([@ihab-studies](https://github.com/ihab-studies))
+**Division lead · Ihab Mahiaoui** ([@ihab-studies](https://github.com/ihab-studies))
 
 The complete [computer](../../simulations/division/ihab-mahiaoui/02-restoring-division.circ) contains `Restoring_Division` and `Arithmetic_Bench`, together with the committed binary MUL implementation.
 
@@ -12,7 +12,7 @@ $$R'=\begin{cases}D,&T\ge b,\\T,&T<b,\end{cases}\qquad q_{\mathrm{bit}}=\begin{c
 
 Let $N_k=\lfloor a/2^{8-k}\rfloor$ be the k-bit consumed dividend prefix. After k steps, $N_k=bQ_{\mathrm{prefix},k}+R_k$ and $0\le R_k<b$. The combined quotient register stores the unconsumed dividend suffix in its upper positions and the generated quotient prefix in its lower positions. After eight steps the suffix is exhausted and Q is the quotient.
 
-The bound $T<2b\le510$ requires nine trial bits. Both selected remainder candidates satisfy $0\le R'<b\le255$, so an eight-bit stored remainder suffices. Restoration is the selection of T when the trial borrows, within the same combinational step.
+The general bound $T<2b\le510$ motivates the nine-bit trial in this reference implementation. It is conservative: for this eight-bit dividend with zero initial remainder, $R_k\le N_k$ implies $T\le N_{k+1}\le255$. The [final shared design](../final/shared-arithmetic.md#restoring-division-and-the-tighter-trial-bound) uses that stronger reachable-state bound and the existing eight-bit ALU. Both selected remainder candidates satisfy $0\le R'<b\le255$, so an eight-bit stored remainder suffices. Restoration is the selection of T when the trial borrows, within the same combinational step.
 
 ## Hardware architecture
 
@@ -99,10 +99,14 @@ The observed arithmetic count is eight for every valid pair. Restoration needs n
 
 ## Discussion
 
-The eight-edge computation count is fixed for every valid input, and correction is entirely combinational. It has the smallest incremental area in this inventory, although its two-unit advantage over D1 is small relative to model uncertainty. Its dedicated nine-bit subtractor could potentially share the base low-byte ALU with added high-bit control. That proposal is analyzed in the overall comparison and has not been implemented here.
+The eight-edge computation count is fixed for every valid input, and correction is entirely combinational. It has the smallest incremental area in this inventory, although its two-unit advantage over D1 is small relative to model uncertainty. This reference keeps its dedicated nine-bit subtractor. The ninth, shared computer implements the tighter eight-bit trial bound and consolidates its state with binary multiplication. The original D2 remains unchanged for comparison.
 
 ## Circuit view
 
 ![Optimized Restoring Division circuit export](figures/02-restoring-division.png)
 
 *Figure 3. Actual Logisim export of Restoring_Division. Named tunnels and register widths allow the arithmetic path in Figure 1 to be traced in the saved circuit.*
+
+## Run an experiment
+
+Use the [circuit index and step-by-step guide](../experimentation-guide.md) for bench inputs, CPU programming, manual/automatic clocking, and pulse boundaries. The [demonstration catalogue](../../programs/README.md) supplies tested RAM images.
