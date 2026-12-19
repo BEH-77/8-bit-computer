@@ -1,0 +1,12 @@
+Command: python tests/arithmetic/run.py shared --jar official-4.1.0-all.jar --exhaustive
+
+Logisim-evolution v4.1.0
+https://github.com/logisim-evolution/
+main/499134ec (2026-02-15T09:01:16+0100)
+OpenJDK 64-Bit Server VM v21.0.13 (Arch Linux)
+
+M2 A=0..255: 65536 pairs, min 8, avg 8.00000000, max 8, corrections 0
+M2 named cases passed (bench + full CPU): 22; integration regressions and 128 seeded programs passed
+D2 A=0..255: 65536 pairs, min 0, avg 7.96875000, max 8, corrections 0
+D2 named cases passed (bench + full CPU): 24; integration regressions and 128 seeded programs passed
+Results: <repository>/.results/official-exhaustive

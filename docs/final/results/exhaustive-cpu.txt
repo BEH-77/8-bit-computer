@@ -1,0 +1,9 @@
+Command: RESULTS=.results/shared-exhaustive tests/arithmetic/run-shared.sh --cpu-exhaustive
+Simulator: installed Logisim Evolution 4.1.0 / Java 27
+Each pair tested in both bench and full CPU via the cpuExhaustive branch of LogisimArithmetic.java.
+
+M2 A=0..255: 65536 pairs, min 8, avg 8.00000000, max 8, corrections 0
+M2 named cases passed (bench + full CPU): 22; integration regressions and 128 seeded programs passed
+D2 A=0..255: 65536 pairs, min 0, avg 7.96875000, max 8, corrections 0
+D2 named cases passed (bench + full CPU): 24; integration regressions and 128 seeded programs passed
+tests/arithmetic/run-shared.sh: line 16: syntax error near unexpected token `do'

@@ -1,0 +1,30 @@
+Clean clone of dd1e6b6; December 19, 2026
+
+Byte-identical: simulations/multiplication/badreddine-el-habra/01-repeated-addition.circ
+Byte-identical: simulations/multiplication/badreddine-el-habra/02-shift-and-add.circ
+Byte-identical: simulations/multiplication/badreddine-el-habra/03-radix-4-multiplier.circ
+Byte-identical: simulations/multiplication/badreddine-el-habra/04-wallace-tree-multiplier.circ
+Byte-identical: simulations/division/ihab-mahiaoui/01-repeated-subtraction.circ
+Byte-identical: simulations/division/ihab-mahiaoui/02-restoring-division.circ
+Byte-identical: simulations/division/ihab-mahiaoui/03-non-restoring-division.circ
+Byte-identical: simulations/division/ihab-mahiaoui/04-radix-4-divider.circ
+Byte-identical: simulations/final/sap1-mul-div.circ
+43 Markdown files; 19 Mermaid blocks; 0 link/fence errors
+Logisim-evolution v4.1.0
+https://github.com/logisim-evolution/
+main/499134ec (2026-02-15T09:01:16+0100)
+OpenJDK 64-Bit Server VM v21.0.13 (Arch Linux)
+
+M1 named cases passed (bench + full CPU): 22; integration regressions and 128 seeded programs passed
+M2 named cases passed (bench + full CPU): 22; integration regressions and 128 seeded programs passed
+M3 named cases passed (bench + full CPU): 22; integration regressions and 128 seeded programs passed
+M4 named cases passed (bench + full CPU): 22; integration regressions and 128 seeded programs passed
+D1 named cases passed (bench + full CPU): 24; integration regressions and 128 seeded programs passed
+D2 named cases passed (bench + full CPU): 24; integration regressions and 128 seeded programs passed
+D3 named cases passed (bench + full CPU): 24; integration regressions and 128 seeded programs passed
+D4 named cases passed (bench + full CPU): 24; integration regressions and 128 seeded programs passed
+M2 named cases passed (bench + full CPU): 22; integration regressions and 128 seeded programs passed
+D2 named cases passed (bench + full CPU): 24; integration regressions and 128 seeded programs passed
+Results: <clean-clone>/.results
+
+All derived final CSVs and figures reproduced byte for byte.
